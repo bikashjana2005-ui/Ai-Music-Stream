@@ -205,16 +205,18 @@ export const RedesignedSearchView: React.FC<RedesignedSearchViewProps> = ({
   const isTyping = query.trim().length > 0;
 
   return (
-    <div className="animate-fade-in bg-transparent text-slate-900 dark:text-gray-100 pb-44 sm:pb-48 pt-0 select-none w-full px-0 space-y-2.5">
-      {/* SECTION 1: AI RECOMMENDED KEYWORDS */}
-      <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3">
+    <div className="animate-fade-in bg-transparent text-[var(--m3-on-surface)] pb-44 sm:pb-48 pt-0 select-none w-full px-0 space-y-2.5">
+      {/* SECTION 1: QUICK DISCOVERY KEYWORDS */}
+      <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3">
         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--m3-outline-variant)]">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-            <Sparkles size={15} className="text-rose-500 shrink-0" />
-            <span>AI Recommended Keywords</span>
+          <div className="flex items-center gap-2">
+            <Sparkles size={16} className="text-[var(--m3-primary)] shrink-0" />
+            <h2 className="font-display text-sm sm:text-base font-extrabold text-[var(--m3-on-surface)] tracking-tight">
+              Quick picks
+            </h2>
           </div>
-          <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
-            Quick Search
+          <span className="text-xs font-medium text-[var(--m3-on-surface-variant)]">
+            One-tap search
           </span>
         </div>
 
@@ -224,9 +226,9 @@ export const RedesignedSearchView: React.FC<RedesignedSearchViewProps> = ({
               key={`ai-kw-${i}`}
               type="button"
               onClick={() => onSelectTerm(kw)}
-              className="m3-sub-card m3-expressive-bounce min-h-[40px] px-3.5 py-1.5 rounded-[16px] text-xs font-semibold text-slate-800 dark:text-zinc-200 transition-all shrink-0 cursor-pointer flex items-center gap-1.5 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/40 whitespace-nowrap"
+              className="m3-sub-card m3-expressive-bounce min-h-[40px] px-4 py-1.5 rounded-full text-xs font-semibold text-[var(--m3-on-surface)] transition-all shrink-0 cursor-pointer flex items-center gap-1.5 hover:bg-[var(--m3-primary-container)] hover:text-[var(--m3-on-primary-container)] hover:border-[var(--accent-border)] whitespace-nowrap"
             >
-              <Sparkles size={12} className="text-rose-500 shrink-0" />
+              <Sparkles size={12} className="text-[var(--m3-primary)] shrink-0" />
               <span>{kw}</span>
             </button>
           ))}
@@ -235,13 +237,13 @@ export const RedesignedSearchView: React.FC<RedesignedSearchViewProps> = ({
 
       {isTyping ? (
         /* LIVE AUTOCOMPLETE SUGGESTIONS SECTION */
-        <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-4 space-y-1">
-          <div className="px-2 pb-2 mb-1 border-b border-[var(--m3-outline-variant)] flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-              Search Suggestions
-            </span>
-            <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
-              Instant Match
+        <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-4 space-y-2">
+          <div className="pb-2.5 border-b border-[var(--m3-outline-variant)] flex items-center justify-between">
+            <h3 className="font-display text-sm font-extrabold text-[var(--m3-on-surface)]">
+              Suggestions
+            </h3>
+            <span className="text-xs font-semibold text-[var(--m3-primary)]">
+              Instant match
             </span>
           </div>
 
@@ -252,21 +254,22 @@ export const RedesignedSearchView: React.FC<RedesignedSearchViewProps> = ({
                 <div
                   key={`hist-${idx}`}
                   onClick={() => onSelectTerm(hist)}
-                  className="flex items-center justify-between px-3 py-2.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.05] rounded-xl cursor-pointer transition-colors group"
+                  className="flex items-center justify-between px-2 py-2.5 hover:bg-[var(--m3-surface-container-high)] rounded-2xl cursor-pointer transition-colors group"
                 >
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                    <History size={18} className="text-rose-500 shrink-0" strokeWidth={1.75} />
-                    <span className="text-[15px] font-medium text-rose-600 dark:text-rose-400 truncate">
+                    <History size={18} className="text-[var(--m3-primary)] shrink-0" strokeWidth={1.75} />
+                    <span className="text-[15px] font-semibold text-[var(--m3-primary)] truncate">
                       {hist}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={(e) => onAppendTerm(hist, e)}
-                    className="w-10 h-10 flex items-center justify-center text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors shrink-0 cursor-pointer rounded-xl hover:bg-black/5 dark:hover:bg-white/10"
+                    className="w-10 h-10 flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] transition-colors shrink-0 cursor-pointer rounded-full hover:bg-[var(--m3-surface-container-highest)]"
                     title="Insert into search bar"
+                    aria-label={`Insert ${hist} into search bar`}
                   >
-                    <ArrowUpLeft size={18} strokeWidth={1.5} />
+                    <ArrowUpLeft size={18} strokeWidth={1.6} />
                   </button>
                 </div>
               ))}
@@ -275,25 +278,26 @@ export const RedesignedSearchView: React.FC<RedesignedSearchViewProps> = ({
               <div
                 key={`suggest-${idx}`}
                 onClick={() => onSelectTerm(suggestion)}
-                className="flex items-center justify-between px-3 py-2.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.05] rounded-xl cursor-pointer transition-colors group"
+                className="flex items-center justify-between px-2 py-2.5 hover:bg-[var(--m3-surface-container-high)] rounded-2xl cursor-pointer transition-colors group"
               >
                 <div className="flex items-center gap-3.5 min-w-0 flex-1">
                   <Search
                     size={18}
-                    className="text-gray-400 dark:text-zinc-500 group-hover:text-rose-500 transition-colors shrink-0"
+                    className="text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-primary)] transition-colors shrink-0"
                     strokeWidth={1.75}
                   />
-                  <span className="text-[15px] font-normal text-gray-900 dark:text-gray-100 truncate group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
+                  <span className="text-[15px] font-medium text-[var(--m3-on-surface)] truncate group-hover:text-[var(--m3-primary)] transition-colors">
                     {suggestion}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={(e) => onAppendTerm(suggestion, e)}
-                  className="w-10 h-10 flex items-center justify-center text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors shrink-0 cursor-pointer rounded-xl hover:bg-black/5 dark:hover:bg-white/10"
+                  className="w-10 h-10 flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] transition-colors shrink-0 cursor-pointer rounded-full hover:bg-[var(--m3-surface-container-highest)]"
                   title="Insert into search bar"
+                  aria-label={`Insert ${suggestion} into search bar`}
                 >
-                  <ArrowUpLeft size={18} strokeWidth={1.5} />
+                  <ArrowUpLeft size={18} strokeWidth={1.6} />
                 </button>
               </div>
             ))}
@@ -304,17 +308,19 @@ export const RedesignedSearchView: React.FC<RedesignedSearchViewProps> = ({
         <div className="space-y-2.5">
           {/* SECTION 2: RECENT SEARCHES */}
           {searchHistory.length > 0 && (
-            <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3">
+            <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3">
               <div className="flex items-center justify-between pb-2.5 border-b border-[var(--m3-outline-variant)]">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-zinc-200 uppercase tracking-wider">
-                  <History size={15} className="text-rose-500" />
-                  <span>Recent Searches</span>
+                <div className="flex items-center gap-2">
+                  <History size={16} className="text-[var(--m3-primary)]" />
+                  <h2 className="font-display text-sm sm:text-base font-extrabold text-[var(--m3-on-surface)] tracking-tight">
+                    Recent searches
+                  </h2>
                 </div>
                 {onClearHistory && (
                   <button
                     type="button"
                     onClick={onClearHistory}
-                    className="min-h-[36px] px-3 rounded-[14px] m3-sub-card text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:border-rose-500/40 cursor-pointer flex items-center gap-1"
+                    className="min-h-[36px] px-3.5 rounded-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] text-xs font-bold text-[var(--m3-primary)] hover:border-[var(--accent-border)] cursor-pointer flex items-center gap-1.5 m3-expressive-bounce"
                   >
                     <Trash2 size={12} />
                     <span>Clear all</span>
@@ -326,12 +332,12 @@ export const RedesignedSearchView: React.FC<RedesignedSearchViewProps> = ({
                 {searchHistory.slice(0, 8).map((term, idx) => (
                   <div
                     key={`recent-chip-${idx}`}
-                    className="m3-sub-card m3-expressive-bounce inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-[16px] text-xs font-semibold text-slate-800 dark:text-zinc-200 shrink-0 cursor-pointer group hover:border-rose-500/40"
+                    className="m3-sub-card m3-expressive-bounce inline-flex items-center gap-2 min-h-[40px] pl-3.5 pr-2 py-1.5 rounded-full text-xs font-semibold text-[var(--m3-on-surface)] shrink-0 cursor-pointer group hover:border-[var(--accent-border)]"
                     onClick={() => onSelectTerm(term)}
                   >
                     <History
                       size={13}
-                      className="text-slate-400 group-hover:text-rose-500 transition-colors shrink-0"
+                      className="text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-primary)] transition-colors shrink-0"
                     />
                     <span className="truncate max-w-[140px]">{term}</span>
                     {onRemoveHistoryItem && (
@@ -341,8 +347,9 @@ export const RedesignedSearchView: React.FC<RedesignedSearchViewProps> = ({
                           e.stopPropagation();
                           onRemoveHistoryItem(term);
                         }}
-                        className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/15 text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
+                        className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-primary)] transition-colors cursor-pointer"
                         title="Remove from history"
+                        aria-label={`Remove ${term}`}
                       >
                         <X size={12} />
                       </button>
@@ -353,19 +360,21 @@ export const RedesignedSearchView: React.FC<RedesignedSearchViewProps> = ({
             </section>
           )}
 
-          {/* SECTION 3: EXPLORE TOP GENRES & MOODS */}
-          <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3.5">
+          {/* SECTION 3: EXPLORE TOP GENRES & MOODS BENTO GRID */}
+          <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3.5">
             <div className="flex items-center justify-between pb-2.5 border-b border-[var(--m3-outline-variant)]">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-zinc-200 uppercase tracking-wider">
-                <Compass size={15} className="text-rose-500" />
-                <span>Explore Top Genres & Moods</span>
+              <div className="flex items-center gap-2">
+                <Compass size={16} className="text-[var(--m3-primary)]" />
+                <h2 className="font-display text-sm sm:text-base font-extrabold text-[var(--m3-on-surface)] tracking-tight">
+                  Explore genres & moods
+                </h2>
               </div>
-              <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 tabular-nums">
-                {DISCOVERY_GENRES.length} moods
+              <span className="text-xs font-medium text-[var(--m3-on-surface-variant)] tabular-nums">
+                {DISCOVERY_GENRES.length} collections
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {DISCOVERY_GENRES.map((g) => {
                 const IconComponent = g.icon;
                 return (
@@ -373,24 +382,26 @@ export const RedesignedSearchView: React.FC<RedesignedSearchViewProps> = ({
                     type="button"
                     key={g.id}
                     onClick={() => onSelectTerm(g.query)}
-                    className={`text-left relative overflow-hidden rounded-[22px] border border-white/25 p-3.5 bg-gradient-to-br ${g.gradient} text-white cursor-pointer shadow-md shadow-black/10 m3-expressive-bounce hover:scale-[1.015] select-none group min-h-[96px] flex flex-col justify-between`}
+                    className={`text-left relative overflow-hidden rounded-[26px] border border-white/20 p-4 bg-gradient-to-br ${g.gradient} text-white cursor-pointer m3-elevation-1 m3-expressive-bounce hover:scale-[1.015] select-none group min-h-[108px] flex flex-col justify-between`}
                   >
-                    <div className="absolute -bottom-2 -right-2 text-white/15 pointer-events-none group-hover:scale-110 group-hover:text-white/25 transition-all">
-                      <IconComponent size={62} />
+                    <div className="absolute -bottom-3 -right-3 text-white/15 pointer-events-none group-hover:scale-110 group-hover:text-white/25 transition-all">
+                      <IconComponent size={68} />
                     </div>
 
                     <div className="relative z-10 flex items-center justify-between w-full">
-                      <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/25 border border-white/20">
+                      <span className="text-[11px] font-bold text-white/90">
                         {g.badge}
                       </span>
-                      <IconComponent size={17} className="text-white/90" />
+                      <div className="w-8 h-8 rounded-[12px] bg-black/20 flex items-center justify-center">
+                        <IconComponent size={16} className="text-white" />
+                      </div>
                     </div>
 
-                    <div className="relative z-10 mt-2">
-                      <h4 className="text-sm font-bold text-white tracking-tight">
+                    <div className="relative z-10 mt-3">
+                      <h4 className="font-display text-sm sm:text-base font-extrabold text-white tracking-tight leading-snug">
                         {g.title}
                       </h4>
-                      <p className="text-[11px] text-white/85 font-normal truncate mt-0.5">
+                      <p className="text-[11px] text-white/85 font-medium truncate mt-0.5">
                         {g.subtitle}
                       </p>
                     </div>
@@ -401,88 +412,82 @@ export const RedesignedSearchView: React.FC<RedesignedSearchViewProps> = ({
           </section>
 
           {/* SECTION 4: TRENDING SEARCHES */}
-          <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3">
+          <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3.5">
             <div className="flex items-center justify-between pb-2.5 border-b border-[var(--m3-outline-variant)]">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-zinc-200 uppercase tracking-wider">
-                <TrendingUp size={15} className="text-rose-500" />
-                <span>Trending Searches</span>
+              <div className="flex items-center gap-2">
+                <TrendingUp size={16} className="text-[var(--m3-primary)]" />
+                <h2 className="font-display text-sm sm:text-base font-extrabold text-[var(--m3-on-surface)] tracking-tight">
+                  Trending searches
+                </h2>
               </div>
-              <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                Live Charts
+              <span className="text-xs font-semibold text-[var(--m3-primary)]">
+                Live charts
               </span>
             </div>
 
-            <div className="m3-sub-card rounded-[22px] divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
+            <div className="m3-sub-card rounded-[24px] divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
               {SCREENSHOT_RECOMMENDATIONS.map((item, idx) => (
                 <div
                   key={`rec-${idx}`}
                   onClick={() => onSelectTerm(item.term)}
-                  className="flex items-center justify-between px-3.5 sm:px-4 py-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.05] cursor-pointer transition-colors group"
+                  className="flex items-center justify-between px-4 py-3.5 hover:bg-[var(--m3-surface-container-high)] cursor-pointer transition-colors group"
                 >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
                     <span
-                      className={`w-5 text-center text-xs sm:text-sm font-black tabular-nums shrink-0 ${
+                      className={`font-display w-6 text-center text-sm font-extrabold tabular-nums shrink-0 ${
                         idx < 3
-                          ? 'text-rose-600 dark:text-rose-400'
-                          : 'text-slate-400 dark:text-zinc-500'
+                          ? 'text-[var(--m3-primary)]'
+                          : 'text-[var(--m3-on-surface-variant)]'
                       }`}
                     >
                       {idx + 1}
                     </span>
 
-                    {item.icon === 'search' ? (
-                      <Search
-                        size={17}
-                        className="text-slate-500 dark:text-zinc-400 group-hover:text-rose-500 transition-colors shrink-0"
-                        strokeWidth={1.75}
-                      />
-                    ) : (
-                      <Flame size={17} className="shrink-0 text-rose-500" strokeWidth={1.75} />
-                    )}
-
-                    <div className="flex flex-col flex-1 min-w-0 pr-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[14px] sm:text-[15px] font-medium text-slate-900 dark:text-zinc-100 truncate group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
-                          {item.term}
-                        </span>
-                        {item.aiKeywords && item.aiKeywords.length > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 shrink-0">
-                            <Sparkles size={9} /> AI
-                          </span>
-                        )}
-                      </div>
-
-                      {item.subtitle && (
-                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums">
-                          <span className="truncate">{item.subtitle}</span>
-                          {item.views && (
-                            <>
-                              <span>·</span>
-                              <span>{item.views}</span>
-                            </>
-                          )}
-                        </div>
+                    <div
+                      className={`w-9 h-9 rounded-[14px] flex items-center justify-center shrink-0 ${
+                        item.icon === 'flame'
+                          ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                          : 'bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface-variant)]'
+                      }`}
+                    >
+                      {item.icon === 'search' ? (
+                        <Search size={16} strokeWidth={1.85} />
+                      ) : (
+                        <Flame size={16} strokeWidth={1.85} />
                       )}
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div
-                      className={`hidden xs:flex items-center gap-1 px-2.5 py-1 rounded-[12px] bg-gradient-to-r ${item.accent} text-white text-[10px] font-bold border border-white/15`}
-                    >
-                      {item.category === 'TV' ? <Tv size={11} /> : <Music2 size={11} />}
-                      <span>{item.category}</span>
+                    <div className="flex flex-col flex-1 min-w-0 pr-2">
+                      <span className="text-[14px] sm:text-[15px] font-bold text-[var(--m3-on-surface)] truncate group-hover:text-[var(--m3-primary)] transition-colors">
+                        {item.term}
+                      </span>
+
+                      <div className="flex items-center gap-1.5 text-xs text-[var(--m3-on-surface-variant)] mt-0.5 tabular-nums truncate">
+                        <span className="truncate">{item.subtitle}</span>
+                        {item.views && (
+                          <>
+                            <span>·</span>
+                            <span>{item.views}</span>
+                          </>
+                        )}
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-1 font-semibold text-[var(--m3-primary)] shrink-0">
+                          {item.category === 'TV' ? <Tv size={11} /> : <Music2 size={11} />}
+                          {item.category}
+                        </span>
+                      </div>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => onAppendTerm(item.term, e)}
-                      className="w-10 h-10 flex items-center justify-center text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors shrink-0 cursor-pointer rounded-xl hover:bg-black/5 dark:hover:bg-white/10"
-                      title="Insert into search bar"
-                    >
-                      <ArrowUpLeft size={18} strokeWidth={1.5} />
-                    </button>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => onAppendTerm(item.term, e)}
+                    className="w-10 h-10 flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] transition-colors shrink-0 cursor-pointer rounded-full hover:bg-[var(--m3-surface-container-highest)]"
+                    title="Insert into search bar"
+                    aria-label={`Insert ${item.term} into search bar`}
+                  >
+                    <ArrowUpLeft size={18} strokeWidth={1.6} />
+                  </button>
                 </div>
               ))}
             </div>

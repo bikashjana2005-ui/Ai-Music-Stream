@@ -15,16 +15,20 @@
     <meta property="og:title" content="Ai Music Stream" />
     <meta property="og:description" content="AI-powered music streaming, YouTube mobile synchronization for subscriptions, channels, history, liked videos, and playlists in real time." />
     <link rel="preload" href="/app-logo.svg" as="image" type="image/svg+xml" />
+    <!-- Expressive Display & UI Typography (Material Design 3 Expressive) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <!-- Video.js Default Themes & Core CSS via CDN -->
     <link href="https://vjs.zencdn.net/8.10.0/video-js.css" rel="stylesheet" />
     <link href="https://unpkg.com/@videojs/themes@1/dist/city/index.css" rel="stylesheet" />
   </head>
-  <body class="bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+  <body class="bg-[var(--m3-surface)] text-[var(--m3-on-surface)] antialiased">
     <div id="root">
-      <div style="position:fixed;inset:0;background:#090d16;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:99999;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;">
-        <div style="width:104px;height:104px;border-radius:50%;box-shadow:0 12px 36px rgba(225,29,72,0.35);display:flex;align-items:center;justify-content:center;">
-          <svg viewBox="0 0 512 512" style="width:100%;height:100%;border-radius:50%;" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="256" cy="256" r="256" fill="#000000"/>
+      <div style="position:fixed;inset:0;background:#111015;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:99999;font-family:'Bricolage Grotesque','Plus Jakarta Sans',system-ui,sans-serif;">
+        <div style="width:104px;height:104px;border-radius:32px;box-shadow:0 16px 40px rgba(225,29,72,0.28);display:flex;align-items:center;justify-content:center;overflow:hidden;">
+          <svg viewBox="0 0 512 512" style="width:100%;height:100%;" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="512" height="512" rx="140" fill="#18161d"/>
             <g fill="#FFFFFF">
               <ellipse cx="196" cy="336" rx="44" ry="32" transform="rotate(-24 196 336)"/>
               <ellipse cx="336" cy="286" rx="44" ry="32" transform="rotate(-24 336 286)"/>
@@ -34,7 +38,7 @@
             </g>
           </svg>
         </div>
-        <div style="margin-top:16px;color:#ffffff;font-size:22px;font-weight:800;letter-spacing:-0.5px;">Ai Music Stream</div>
+        <div style="margin-top:18px;color:#ece8f3;font-size:24px;font-weight:800;letter-spacing:-0.03em;">Ai Music Stream</div>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

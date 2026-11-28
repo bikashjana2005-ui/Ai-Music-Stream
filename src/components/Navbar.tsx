@@ -1,16 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Search, 
-  Settings, 
+import React, { useState, useEffect } from 'react';
+import {
+  Search,
   User as UserIcon,
   SquarePlay,
   Sun,
   Moon,
   Bell,
-  Sparkles,
   Tv,
   Cast,
-  Share2
+  Share2,
+  Play
 } from 'lucide-react';
 import { User as FirebaseUser } from 'firebase/auth';
 import { TabType, SubscribedChannel, Track } from '../types';
@@ -60,14 +59,11 @@ const DurgaPujaHeaderBadge: React.FC = () => {
   if (!active) return null;
 
   return (
-    <div 
-      className="inline-flex items-center gap-1 sm:gap-1.5 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-gradient-to-r from-red-950/80 via-amber-950/70 to-rose-950/80 border border-amber-400/40 text-amber-300 hover:text-white shadow-xs cursor-pointer select-none transition-all active:scale-95 duration-75 shrink-0"
+    <div
+      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-bold shrink-0"
       title="Durga Puja Sharodotsav"
     >
-      <span className="text-[11px] sm:text-xs">🪔</span>
-      <span className="text-[10px] sm:text-[11px] font-black tracking-tight bg-gradient-to-r from-amber-200 via-amber-300 to-rose-300 bg-clip-text text-transparent">
-        Durga Puja
-      </span>
+      <span>Durga Puja</span>
     </div>
   );
 };
@@ -87,314 +83,198 @@ export const Navbar: React.FC<NavbarProps> = ({
   userName,
   onToggleMiniPlayer,
   hasLastPlayedVideo = false,
-  onOpenLaxmiPujaModal,
+  onOpenLaxmiPujaModal
 }) => {
-  const displayName = user?.displayName || userName || (user?.email ? user.email.split('@')[0] : 'Bikash Jana');
-  const initialLetter = (displayName.trim()[0] || 'B').toUpperCase();
+  const displayName =
+    user?.displayName ||
+    userName ||
+    (user?.email ? user.email.split('@')[0] : 'My Account');
+  const initialLetter = (displayName.trim()[0] || 'A').toUpperCase();
   const isLaxmiPuja = isLaxmiPujaActive();
-
-  // Rock-solid stable header visibility without scroll jitter
-  const isHeaderVisible = true;
   const [isCasting, setIsCasting] = useState<boolean>(false);
 
-  // Smarter Bottom Navigation Bar: dynamic size morphing based on scrolling direction
-  const [isCompactDock, setIsCompactDock] = useState<boolean>(false);
-  const [isDockHovered, setIsDockHovered] = useState<boolean>(false);
-  const lastScrollYRef = useRef<number>(0);
-  const scrollDeltaAccRef = useRef<number>(0);
-
-  useEffect(() => {
-    let ticking = false;
-
-    const handleScroll = () => {
-      if (!ticking) {
-        window.requestAnimationFrame(() => {
-          const currentScrollY = window.scrollY || document.documentElement.scrollTop;
-          const maxScrollY = document.documentElement.scrollHeight - window.innerHeight;
-
-          // 1. Always expand to full size at the top of the page
-          if (currentScrollY <= 24) {
-            setIsCompactDock(false);
-            scrollDeltaAccRef.current = 0;
-            lastScrollYRef.current = currentScrollY;
-            ticking = false;
-            return;
-          }
-
-          // 2. Ignore bounce / rubber-banding outside normal scroll bounds
-          if (currentScrollY < 0 || (maxScrollY > 0 && currentScrollY >= maxScrollY - 8)) {
-            lastScrollYRef.current = currentScrollY;
-            ticking = false;
-            return;
-          }
-
-          const delta = currentScrollY - lastScrollYRef.current;
-
-          // 3. Accumulate directional delta with hysteresis to avoid twitching
-          if ((delta > 0 && scrollDeltaAccRef.current < 0) || (delta < 0 && scrollDeltaAccRef.current > 0)) {
-            scrollDeltaAccRef.current = 0;
-          }
-          scrollDeltaAccRef.current += delta;
-
-          // 4. Scrolling Down (> 18px delta) -> Compact / smaller size mode (save screen real estate)
-          if (scrollDeltaAccRef.current > 18) {
-            setIsCompactDock(true);
-            scrollDeltaAccRef.current = 0;
-          }
-          // 5. Scrolling Up (< -12px delta) -> Expanded / full size mode (instant access to nav)
-          else if (scrollDeltaAccRef.current < -12) {
-            setIsCompactDock(false);
-            scrollDeltaAccRef.current = 0;
-          }
-
-          lastScrollYRef.current = currentScrollY;
-          ticking = false;
-        });
-        ticking = true;
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  // When active tab changes, expand back to full size
-  useEffect(() => {
-    setIsCompactDock(false);
-    lastScrollYRef.current = 0;
-    scrollDeltaAccRef.current = 0;
-  }, [activeTab]);
-
-  const effectiveCompact = isCompactDock && !isDockHovered;
-
-  // Sync CSS custom variables for surrounding floating UI (MiniPlayer, restore button)
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty('--bottom-dock-height', '44px');
-    root.style.setProperty('--bottom-dock-offset', '60px');
+    root.style.setProperty('--bottom-dock-height', '48px');
+    root.style.setProperty('--bottom-dock-offset', '66px');
   }, []);
 
   const handleCastClick = () => {
     setIsCasting(true);
     setTimeout(() => {
       setIsCasting(false);
-    }, 2500);
+    }, 2200);
   };
 
-  // Navigation tabs (Subscriptions, Live TV, Search, You, Settings)
-  // Navigation tabs (Subscriptions, Live TV, Search, You, Settings)
+  // 4 balanced bottom destinations (icon-only slim floating M3 Expressive dock)
   const navTabs = [
-    { 
-      id: 'subscriptions' as TabType, 
-      label: 'Subscriptions', 
-      icon: SquarePlay, 
-      badge: subscriptionsCount > 0 ? (subscriptionsCount > 9 ? '9+' : subscriptionsCount) : null 
+    {
+      id: 'subscriptions' as TabType,
+      label: 'Subscriptions',
+      icon: SquarePlay,
+      badge:
+        subscriptionsCount > 0
+          ? subscriptionsCount > 9
+            ? '9+'
+            : subscriptionsCount
+          : null
     },
-    { 
-      id: 'tv' as TabType, 
-      label: 'Live TV', 
-      icon: Tv, 
-      badge: 'LIVE' 
+    {
+      id: 'tv' as TabType,
+      label: 'Live TV',
+      icon: Tv,
+      badge: 'LIVE'
     },
-    { 
-      id: 'search' as TabType, 
-      label: 'Search', 
-      icon: Search, 
-      badge: null 
+    {
+      id: 'search' as TabType,
+      label: 'Search',
+      icon: Search,
+      badge: null
     },
-    { 
-      id: 'library' as TabType, 
-      label: 'You', 
-      icon: UserIcon, 
+    {
+      id: 'library' as TabType,
+      label: 'You & Settings',
+      icon: UserIcon,
       isUserTab: true,
-      badge: favoritesCount > 0 ? (favoritesCount > 9 ? '9+' : favoritesCount) : null 
-    },
-    { 
-      id: 'settings' as TabType, 
-      label: 'Settings', 
-      icon: Settings, 
-      badge: null 
-    },
+      badge:
+        favoritesCount > 0
+          ? favoritesCount > 9
+            ? '9+'
+            : favoritesCount
+          : null
+    }
   ];
 
   return (
     <>
       {/* ========================================================================= */}
-      {/* 1. TOP HEADER BAR: Flush, Non-Overlying Edge-to-Edge Navigation Bar       */}
+      {/* 1. MATERIAL DESIGN 3 EXPRESSIVE TOP APP BAR                               */}
       {/* ========================================================================= */}
-      <div className={`sticky top-0 z-40 w-full ios-glass-header select-none transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] transform-gpu will-change-transform ${
-        isLaxmiPuja 
-          ? 'border-b border-amber-500/40 dark:border-amber-400/30 shadow-[0_4px_20px_rgba(245,158,11,0.12)]' 
-          : ''
-      } ${
-        isHeaderVisible ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0 pointer-events-none'
-      }`}>
-        <header className="w-full max-w-7xl mx-auto h-14 px-3 sm:px-6 flex items-center justify-between gap-2">
-          <div className="w-full flex items-center justify-between gap-2">
-          
-          {/* Left: Brand Identity + Festival Badge in one smooth horizontal flex group */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div 
+      <div className="sticky top-0 z-40 w-full m3-top-bar select-none">
+        <header className="w-full h-14 px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+          {/* Left: Expressive Brand Lockup */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
               onClick={() => setActiveTab('subscriptions')}
-              className="flex items-center gap-2 cursor-pointer group shrink-0 active:scale-95 transition-transform"
+              className="flex items-center gap-2.5 cursor-pointer group shrink-0 m3-expressive-bounce text-left"
               title="Ai Music Stream"
             >
-              <div className="relative">
-                <AppLogo size={28} className="transition-transform group-hover:scale-105 shrink-0" glow={true} />
-                {isLaxmiPuja && (
-                  <span className="absolute -top-1 -right-1 text-[10px] animate-pulse pointer-events-none">✨</span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="font-black text-sm sm:text-lg tracking-tight bg-gradient-to-r from-red-600 via-rose-500 to-amber-500 bg-clip-text text-transparent truncate drop-shadow-xs">
-                  Ai Music Stream
-                </span>
-                <span className="hidden sm:inline-flex items-center px-1.5 py-0.2 rounded-md text-[9px] font-black bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25 shrink-0">
-                  PRO
-                </span>
-              </div>
-            </div>
+              <AppLogo
+                size={30}
+                className="transition-transform group-hover:scale-105 shrink-0"
+                glow={false}
+              />
+              <span className="font-display font-extrabold text-[17px] sm:text-xl tracking-tight text-[var(--m3-on-surface)] whitespace-nowrap shrink-0">
+                Ai Music Stream
+              </span>
+            </button>
 
-            {/* Festival Badges cleanly tucked next to brand without covering anything */}
-            <div className="hidden xs:flex items-center gap-1.5 shrink-0">
+            <div className="hidden sm:flex items-center gap-1.5 shrink-0">
               <LaxmiPujaHeaderBadge onClick={onOpenLaxmiPujaModal} />
               <DurgaPujaHeaderBadge />
               <JanmashtamiHeaderBadge onOpenModal={onOpenJanmashtamiModal} />
             </div>
           </div>
 
-          {/* Right: Quick Action Controls matching YouTube Mobile Header */}
+          {/* Right: Material 3 Tonal Action Cluster */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Show Last Played Video in Mini Player Button */}
             {onToggleMiniPlayer && hasLastPlayedVideo && (
               <button
                 type="button"
                 onClick={onToggleMiniPlayer}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl ios-glass-pill ${
-                  isLaxmiPuja 
-                    ? 'text-amber-400 border border-amber-400/30 shadow-[0_0_8px_rgba(245,158,11,0.2)]' 
-                    : 'text-rose-600 dark:text-rose-400'
-                } text-xs font-bold transition-all cursor-pointer active:scale-95 shadow-xs`}
-                title="Show Last Played Video in Mini Player"
+                className="h-10 px-3.5 rounded-full m3-tonal-btn text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                title="Open Mini Player"
               >
-                <Tv size={14} className={`${isLaxmiPuja ? 'text-amber-400' : 'text-rose-500'} animate-pulse shrink-0`} />
-                <span className="text-[11px] hidden sm:inline">Mini Player</span>
+                <Play size={13} className="fill-current shrink-0" />
+                <span className="hidden sm:inline">Mini Player</span>
               </button>
             )}
 
-            {/* YouTube Mobile Cast to TV Button */}
             <button
               type="button"
               onClick={handleCastClick}
-              className={`w-9 h-9 rounded-xl ios-glass-button flex items-center justify-center transition-all cursor-pointer active:scale-90 ${
-                isLaxmiPuja ? 'border border-amber-400/20 hover:border-amber-400/50' : ''
-              } ${
-                isCasting ? 'text-amber-500 ring-2 ring-amber-500/40 bg-amber-500/10' : 'text-slate-700 dark:text-zinc-200'
+              className={`w-10 h-10 rounded-[14px] flex items-center justify-center cursor-pointer m3-expressive-bounce border transition-colors ${
+                isCasting
+                  ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border-[var(--accent-primary)]/40'
+                  : 'bg-[var(--m3-surface-container-high)]/75 hover:bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] border-transparent'
               }`}
-              title="Cast to TV / Chromecast"
+              title="Cast to TV"
             >
-              <Cast size={17} className={isCasting ? 'animate-pulse text-amber-500' : ''} />
+              <Cast size={17} />
             </button>
 
-            {/* Quick Search Button (visible when not on search tab) */}
             {activeTab !== 'search' && (
               <button
                 type="button"
                 onClick={() => setActiveTab('search')}
-                className={`w-9 h-9 rounded-xl ios-glass-button flex items-center justify-center text-slate-700 dark:text-zinc-200 transition-all cursor-pointer active:scale-90 ${
-                  isLaxmiPuja ? 'border border-amber-400/20 hover:border-amber-400/50' : ''
-                }`}
-                title="Search Music & Videos"
+                className="w-10 h-10 rounded-[14px] bg-[var(--m3-surface-container-high)]/75 hover:bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] flex items-center justify-center cursor-pointer m3-expressive-bounce"
+                title="Search"
               >
                 <Search size={17} />
               </button>
             )}
 
-            {/* Notification Bell */}
             {onOpenNotifications && (
               <button
                 type="button"
                 onClick={onOpenNotifications}
-                className={`w-9 h-9 rounded-xl ios-glass-button flex items-center justify-center text-slate-700 dark:text-zinc-200 transition-all cursor-pointer relative active:scale-90 ${
-                  isLaxmiPuja ? 'border border-amber-400/20 hover:border-amber-400/50' : ''
-                }`}
+                className="w-10 h-10 rounded-[14px] bg-[var(--m3-surface-container-high)]/75 hover:bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] flex items-center justify-center cursor-pointer m3-expressive-bounce"
                 title="Notifications"
               >
                 <Bell size={17} />
-                <span className={`absolute top-2 right-2 w-2 h-2 rounded-xs ${
-                  isLaxmiPuja ? 'bg-amber-400' : 'bg-rose-500'
-                } ring-2 ring-white dark:ring-zinc-900 animate-pulse`} />
               </button>
             )}
 
-            {/* Dark Mode Toggle */}
             <button
               type="button"
               onClick={() => setDarkMode(!darkMode)}
-              className={`w-9 h-9 rounded-xl ios-glass-button flex items-center justify-center text-slate-700 dark:text-zinc-200 transition-all cursor-pointer active:scale-90 ${
-                isLaxmiPuja ? 'border border-amber-400/20 hover:border-amber-400/50' : ''
-              }`}
+              className="w-10 h-10 rounded-[14px] bg-[var(--m3-surface-container-high)]/75 hover:bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] flex items-center justify-center cursor-pointer m3-expressive-bounce"
               title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
-              {darkMode ? <Sun size={17} className="text-amber-400" /> : <Moon size={17} />}
+              {darkMode ? <Sun size={17} /> : <Moon size={17} />}
             </button>
 
-            {/* Live Deployment & Sharing Modal */}
             {onOpenShareModal && (
               <button
                 type="button"
                 onClick={onOpenShareModal}
-                className={`w-9 h-9 rounded-xl ios-glass-button flex items-center justify-center text-slate-700 dark:text-zinc-200 hover:text-amber-400 transition-all cursor-pointer active:scale-90 ${
-                  isLaxmiPuja ? 'border border-amber-400/20 hover:border-amber-400/50' : ''
-                }`}
-                title="Deployment Status & Live Link"
+                className="hidden xs:flex w-10 h-10 rounded-[14px] bg-[var(--m3-surface-container-high)]/75 hover:bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] items-center justify-center cursor-pointer m3-expressive-bounce"
+                title="Share App"
               >
                 <Share2 size={17} />
               </button>
             )}
 
-            {/* User Avatar - Rounded-xl without circle part */}
+            {/* Expressive Squircle User Avatar */}
             <button
               type="button"
               onClick={() => {
                 if (onOpenAuthModal && !user) onOpenAuthModal();
                 else setActiveTab('library');
               }}
-              className={`w-8 h-8 rounded-xl ${
-                isLaxmiPuja 
-                  ? 'bg-gradient-to-tr from-amber-600 via-yellow-500 to-rose-600 ring-2 ring-amber-300/40 shadow-[0_0_12px_rgba(245,158,11,0.4)]' 
-                  : 'bg-gradient-to-tr from-rose-600 via-red-600 to-amber-500 ring-2 ring-white/40 dark:ring-white/20 shadow-md'
-              } text-white flex items-center justify-center text-xs font-black cursor-pointer active:scale-90 transition-transform shrink-0`}
-              title={user ? `Signed in as ${displayName}` : 'Sign In'}
+              className="w-10 h-10 rounded-[14px] text-white font-display font-extrabold text-sm flex items-center justify-center cursor-pointer m3-expressive-bounce shrink-0 shadow-sm"
+              style={{
+                background: isLaxmiPuja
+                  ? 'linear-gradient(135deg, #d97706, #e11d48)'
+                  : 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))'
+              }}
+              title={user ? `${displayName} — Open You & Settings` : 'Sign In'}
             >
               {initialLetter}
             </button>
           </div>
-        </div>
-      </header>
-    </div>
+        </header>
+      </div>
 
       {/* ========================================================================= */}
-      {/* 2. ULTRA-SLIM ICON-ONLY FLOATING FIXED CAPSULE BOTTOM NAVIGATION BAR      */}
+      {/* 2. MATERIAL DESIGN 3 EXPRESSIVE FLOATING SLIM ICON-ONLY NAVIGATION DOCK   */}
       {/* ========================================================================= */}
-      <div 
-        onMouseEnter={() => setIsDockHovered(true)}
-        onMouseLeave={() => setIsDockHovered(false)}
-        className={`fixed bottom-3.5 sm:bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-auto select-none rounded-[9999px] overflow-hidden ios-glass-dock transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transform-gpu will-change-[transform,width,height,box-shadow] ${
-          isLaxmiPuja 
-            ? 'border-2 border-amber-400/60 dark:border-amber-400/50 shadow-[0_12px_36px_rgba(245,158,11,0.35)]' 
-            : 'ring-2 ring-white/70 dark:ring-white/20 border border-white/80 dark:border-white/10 shadow-[0_12px_36px_rgba(0,0,0,0.22),inset_0_2px_4px_rgba(255,255,255,0.9)] dark:shadow-[0_16px_45px_rgba(0,0,0,0.9),inset_0_1.5px_2px_rgba(255,255,255,0.22)]'
-        } w-[260px] xs:w-[285px] sm:w-[315px] max-w-[88vw] h-[44px] sm:h-[48px] p-1 backdrop-blur-3xl`}
-      >
-        {/* Sacred Festive Golden Light Trim Line on Dock Bar */}
-        {isLaxmiPuja && (
-          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400 to-transparent opacity-90 animate-pulse pointer-events-none rounded-full" />
-        )}
-
-        <nav 
+      <div className="fixed bottom-3.5 sm:bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-auto select-none rounded-full m3-floating-dock w-[236px] xs:w-[254px] sm:w-[276px] max-w-[88vw] h-[48px] sm:h-[52px] p-1.5">
+        <nav
           role="tablist"
-          aria-label="Bottom Navigation" 
-          className="w-full h-full flex items-center justify-between gap-1 rounded-[9999px]"
+          aria-label="Primary Navigation"
+          className="w-full h-full flex items-center justify-between gap-1 rounded-full"
         >
           {navTabs.map((tab) => {
             const isActive = activeTab === tab.id;
@@ -406,66 +286,64 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                onClick={() => {
-                  setActiveTab(tab.id);
-                  setIsCompactDock(false);
-                }}
-                className={`flex-1 h-full rounded-[9999px] flex items-center justify-center relative cursor-pointer group transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 ${
-                  isActive 
-                    ? (isLaxmiPuja 
-                        ? 'text-amber-500 dark:text-amber-400' 
-                        : 'text-rose-600 dark:text-rose-400') 
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-black/5 dark:hover:bg-white/5'
+                aria-label={tab.label}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex-1 h-full rounded-full flex items-center justify-center relative cursor-pointer group m3-expressive-bounce ${
+                  isActive
+                    ? 'text-[var(--m3-on-primary-container)]'
+                    : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'
                 }`}
                 title={tab.label}
               >
-                {/* Active Rounded Tab Pill */}
+                {/* M3 Expressive Active Indicator Pill */}
                 {isActive && (
                   <motion.div
-                    layoutId="activeBottomTabPill"
-                    transition={{ type: "spring", stiffness: 420, damping: 30 }}
-                    className={`absolute inset-0.5 rounded-[9999px] ${
-                      isLaxmiPuja 
-                        ? 'bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-amber-600/25 border border-amber-400/50 shadow-[0_2px_10px_rgba(245,158,11,0.35)]' 
-                        : 'bg-gradient-to-r from-rose-500/15 via-red-500/15 to-amber-500/15 dark:bg-rose-500/25 border border-rose-500/35 dark:border-rose-400/30 shadow-[0_2px_10px_rgba(244,63,94,0.22)]'
-                    }`}
+                    layoutId="m3ActiveNavIndicator"
+                    transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                    className="absolute inset-0 rounded-full bg-[var(--m3-primary-container)] border border-[var(--accent-primary)]/25"
                   />
                 )}
 
-                {/* Icon Wrapper with Badge */}
                 <div className="relative z-10 flex items-center justify-center">
                   {tab.isUserTab ? (
-                    <div className={`rounded-full flex items-center justify-center font-black transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] w-6 h-6 text-[10px] ${
-                      isActive 
-                        ? (isLaxmiPuja 
-                            ? 'ring-2 ring-yellow-400 bg-gradient-to-tr from-amber-600 to-yellow-500 text-white shadow-[0_0_8px_rgba(245,158,11,0.5)] scale-105' 
-                            : 'ring-2 ring-rose-500 bg-rose-600 text-white shadow-xs scale-105') 
-                        : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-black/10 dark:border-white/20'
-                    }`}>
+                    <div
+                      className={`w-6 h-6 rounded-full flex items-center justify-center font-display font-extrabold text-[11px] transition-transform duration-150 ${
+                        isActive
+                          ? 'text-white scale-105'
+                          : 'bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface)] border border-[var(--m3-outline-variant)]'
+                      }`}
+                      style={
+                        isActive
+                          ? { backgroundColor: 'var(--accent-primary)' }
+                          : undefined
+                      }
+                    >
                       {initialLetter}
                     </div>
                   ) : Icon ? (
-                    <Icon 
-                      size={20} 
-                      className={`transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                        isActive 
-                          ? (isLaxmiPuja 
-                              ? 'text-amber-500 dark:text-amber-400 stroke-[2.4px] scale-110 drop-shadow-[0_0_6px_rgba(245,158,11,0.5)]' 
-                              : 'text-rose-600 dark:text-rose-400 stroke-[2.4px] scale-110') 
-                          : 'stroke-[1.8px] group-hover:scale-110'
-                      }`} 
+                    <Icon
+                      size={20}
+                      className={`transition-transform duration-150 ${
+                        isActive
+                          ? 'stroke-[2.3px] scale-105'
+                          : 'stroke-[1.8px] group-hover:scale-105'
+                      }`}
                     />
                   ) : null}
 
-                  {/* Notification / Count Badge */}
                   {tab.badge !== null && (
-                    <span className={`absolute px-1 min-w-[14px] h-3.5 flex items-center justify-center rounded-[9999px] -top-1.5 -right-2.5 ${
-                      tab.badge === 'LIVE'
-                        ? 'bg-red-600 text-[6.5px] font-black tracking-wider uppercase border border-red-400/50 shadow-xs'
-                        : isLaxmiPuja 
-                          ? 'bg-gradient-to-r from-amber-600 to-red-600 border-amber-300/40 text-[8px]' 
-                          : 'bg-rose-600 border-white dark:border-zinc-900 text-[8px]'
-                    } text-white font-black leading-none shadow-xs border`}>
+                    <span
+                      className={`absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 flex items-center justify-center rounded-full text-white font-bold leading-none tabular-nums border border-[var(--m3-surface-container-high)] ${
+                        tab.badge === 'LIVE'
+                          ? 'bg-red-600 text-[7px] tracking-wider uppercase'
+                          : 'text-[8.5px]'
+                      }`}
+                      style={
+                        tab.badge !== 'LIVE'
+                          ? { backgroundColor: 'var(--accent-primary)' }
+                          : undefined
+                      }
+                    >
                       {tab.badge}
                     </span>
                   )}
@@ -478,4 +356,3 @@ export const Navbar: React.FC<NavbarProps> = ({
     </>
   );
 };
-

@@ -21,7 +21,6 @@ export const SplashScreen: React.FC<{ onComplete: () => void }> = ({ onComplete 
   };
 
   useEffect(() => {
-    // Fast loading logo presentation: swift 220ms launch & immediate transition
     const completeTimer = setTimeout(() => {
       handleFinish();
     }, 220);
@@ -34,74 +33,61 @@ export const SplashScreen: React.FC<{ onComplete: () => void }> = ({ onComplete 
   return (
     <motion.div
       initial={{ opacity: 1 }}
-      exit={{ 
+      exit={{
         opacity: 0,
         scale: 1.02,
-        transition: { duration: 0.1, ease: 'easeOut' } 
+        transition: { duration: 0.14, ease: [0.16, 1, 0.3, 1] }
       }}
       onClick={handleFinish}
-      className="fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-white dark:bg-[#090d16] overflow-hidden select-none cursor-pointer"
+      className="fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-[var(--m3-surface)] text-[var(--m3-on-surface)] overflow-hidden select-none cursor-pointer"
     >
-      {/* Subtle Ambient Radial Backlight */}
-      <div className={`absolute w-72 h-72 sm:w-88 sm:h-88 rounded-full blur-3xl pointer-events-none -translate-y-6 ${
-        isLaxmiPuja 
-          ? 'bg-gradient-to-r from-amber-500/30 via-yellow-400/35 to-rose-600/25' 
-          : 'bg-rose-600/15 dark:bg-rose-600/20'
-      }`} />
+      <div
+        className="absolute w-80 h-80 rounded-full blur-3xl pointer-events-none opacity-45"
+        style={{ background: 'radial-gradient(circle, var(--accent-orb-1), transparent 70%)' }}
+      />
 
       <motion.div
-        initial={{ scale: 0.92, opacity: 0, y: 4 }}
+        initial={{ scale: 0.92, opacity: 0, y: 6 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 1.02, opacity: 0 }}
-        transition={{ duration: 0.12, ease: 'easeOut' }}
+        transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
         className="flex flex-col items-center justify-center text-center relative z-10 px-4"
       >
-        {/* Centered App Logo with Glow and Festive Effects */}
-        <div className="relative rounded-2xl shadow-2xl shadow-rose-600/25 flex items-center justify-center mb-5 sm:mb-6">
+        <div className="relative p-3 rounded-[32px] bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] m3-elevation-2 flex items-center justify-center mb-5">
           {isLaxmiPuja ? (
             <LaxmiPujaLogoEffect>
-              <AppLogo size={104} className="sm:w-28 sm:h-28" glow={true} />
+              <AppLogo size={88} className="sm:w-24 sm:h-24" glow={false} />
             </LaxmiPujaLogoEffect>
           ) : isDurgaPuja ? (
             <DurgaPujaLogoEffect>
-              <AppLogo size={104} className="sm:w-28 sm:h-28" glow={true} />
+              <AppLogo size={88} className="sm:w-24 sm:h-24" glow={false} />
             </DurgaPujaLogoEffect>
           ) : isRakhiDay ? (
             <RakhiLogoEffect>
-              <AppLogo size={104} className="sm:w-28 sm:h-28" glow={true} />
+              <AppLogo size={88} className="sm:w-24 sm:h-24" glow={false} />
             </RakhiLogoEffect>
           ) : (
-            <AppLogo size={104} className="sm:w-28 sm:h-28" glow={true} />
+            <AppLogo size={88} className="sm:w-24 sm:h-24" glow={false} />
           )}
         </div>
 
-        {/* Application Name: Ai Music Stream */}
-        <div className="space-y-1 flex flex-col items-center mt-2">
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5 leading-tight">
-            <span className="bg-gradient-to-r from-red-600 via-rose-500 to-rose-600 bg-clip-text text-transparent">
-              Ai
-            </span>
-            <span>Music Stream</span>
-          </h1>
-          <p className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-500 dark:text-zinc-400 uppercase">
-            Instant Music & Video
-          </p>
-        </div>
+        <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--m3-on-surface)] leading-tight">
+          Ai Music Stream
+        </h1>
+        <p className="text-xs font-medium text-[var(--m3-on-surface-variant)] mt-1">
+          Music, Live TV & Synced Media
+        </p>
 
-        {/* Rapid Micro Loader Line (Fills in 220ms for ultra-fast launch) */}
-        <div className="w-28 sm:w-36 h-1 bg-slate-200 dark:bg-white/10 rounded-lg overflow-hidden mt-4">
-          <motion.div 
+        <div className="w-32 h-1.5 bg-[var(--m3-surface-container-highest)] rounded-full overflow-hidden mt-5">
+          <motion.div
             initial={{ width: '0%' }}
             animate={{ width: '100%' }}
             transition={{ duration: 0.22, ease: 'easeOut' }}
-            className="h-full bg-gradient-to-r from-red-600 to-rose-500 rounded-lg shadow-xs"
+            className="h-full rounded-full"
+            style={{ backgroundColor: 'var(--accent-primary)' }}
           />
         </div>
       </motion.div>
     </motion.div>
   );
 };
-
-
-
-

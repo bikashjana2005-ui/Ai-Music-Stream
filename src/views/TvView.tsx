@@ -1,27 +1,67 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import Hls from 'hls.js';
-import { 
-  Tv, Search, Play, Volume2, VolumeX, Maximize2, Radio, Sparkles, 
-  RotateCw, Plus, Server, Check, AlertCircle, X, ExternalLink, 
-  ShieldCheck, Zap, Trash2, Video, ArrowLeft, Tv2, Flame, 
-  TrendingUp, Trophy, Activity, Wifi, Layers, Star, Heart
+import {
+  Tv,
+  Search,
+  Play,
+  Maximize2,
+  RotateCw,
+  Plus,
+  Server,
+  AlertCircle,
+  X,
+  Zap,
+  Trash2,
+  Video,
+  ArrowLeft,
+  Tv2,
+  Trophy,
+  Activity,
+  Wifi,
+  Layers,
+  Star,
+  Radio,
+  Film,
+  Music2,
+  Newspaper,
+  Sparkles,
+  Flame
 } from 'lucide-react';
-import { 
-  DEFAULT_IPTV_CHANNELS, 
-  TvChannel, 
-  RBS_SAMPLE_STREAM, 
+import {
+  DEFAULT_IPTV_CHANNELS,
+  TvChannel,
+  RBS_SAMPLE_STREAM,
   CRICFY_LIVE_MATCHES,
   CricfyMatch,
-  CricfyServer,
-  parseM3uPlaylist, 
-  fetchXtreamChannels 
+  parseM3uPlaylist,
+  fetchXtreamChannels
 } from '../data/iptvChannels';
 
-export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'error' | 'info') => void }> = ({ showToast }) => {
+interface TvCategory {
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+}
+
+const TV_CATEGORIES: TvCategory[] = [
+  { id: 'live_matches', label: 'Live Matches', icon: Trophy },
+  { id: 'sports', label: 'Sports', icon: Flame },
+  { id: 'top_indian', label: 'All Channels', icon: Tv },
+  { id: 'favorites', label: 'Favorites', icon: Star },
+  { id: 'entertainment', label: 'Entertainment', icon: Sparkles },
+  { id: 'news', label: 'News 24/7', icon: Newspaper },
+  { id: 'movies', label: 'Movies HD', icon: Film },
+  { id: 'music', label: 'Music', icon: Music2 },
+  { id: 'religious', label: 'Devotional', icon: Radio },
+  { id: 'dailymotion', label: 'Dailymotion', icon: Video }
+];
+
+export const TvView: React.FC<{
+  showToast?: (msg: string, type?: 'success' | 'error' | 'info') => void;
+}> = ({ showToast }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
 
-  // Custom channels persisted in localStorage
   const [customChannels, setCustomChannels] = useState<TvChannel[]>(() => {
     try {
       const saved = localStorage.getItem('aura_custom_iptv_channels');
@@ -31,11 +71,12 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
     }
   });
 
-  // Favorite channel IDs
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('aura_cricfy_favorites');
-      return saved ? JSON.parse(saved) : ['cricfy-starsports-1', 'cricfy-starsports-hindi', 'cricfy-sonysports-1'];
+      return saved
+        ? JSON.parse(saved)
+        : ['cricfy-starsports-1', 'cricfy-starsports-hindi', 'cricfy-sonysports-1'];
     } catch {
       return ['cricfy-starsports-1', 'cricfy-starsports-hindi'];
     }
@@ -43,12 +84,15 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
 
   const toggleFavorite = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    setFavoriteIds(prev => {
-      const next = prev.includes(id) ? prev.filter(f => f !== id) : [...prev, id];
+    setFavoriteIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id];
       try {
         localStorage.setItem('aura_cricfy_favorites', JSON.stringify(next));
       } catch {}
-      showToast?.(prev.includes(id) ? 'Removed from Favorites' : '⭐ Added to Cricfy Favorites', 'info');
+      showToast?.(
+        prev.includes(id) ? 'Removed from favorites' : 'Added to Live TV favorites',
+        'info'
+      );
       return next;
     });
   };
@@ -57,20 +101,17 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
     return [...customChannels, ...DEFAULT_IPTV_CHANNELS];
   }, [customChannels]);
 
-  // Active playing item: either a TvChannel or a CricfyMatch
   const [currentChannel, setCurrentChannel] = useState<TvChannel | null>(null);
   const [currentMatch, setCurrentMatch] = useState<CricfyMatch | null>(null);
   const [activeServerIndex, setActiveServerIndex] = useState<number>(0);
 
-  // Filter & Search states
-  const [activeCategory, setActiveCategory] = useState<string>("🏏 Live Matches");
-  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [activeCategory, setActiveCategory] = useState<string>('live_matches');
+  const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Playback & Stream State
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState<boolean>(false);
-  const [volume, setVolume] = useState<number>(0.9);
+  const [volume] = useState<number>(0.9);
   const [isStrict144pMode, setIsStrict144pMode] = useState<boolean>(true);
   const [stats, setStats] = useState<{ quality: string; bitrate: string; bufferSec: number }>({
     quality: '144p Smooth',
@@ -78,12 +119,12 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
     bufferSec: 5
   });
 
-  // Modal for Adding Xtream Codes / M3U / Dailymotion
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
-  const [modalTab, setModalTab] = useState<'xtream' | 'm3u_url' | 'dailymotion' | 'single'>('xtream');
+  const [modalTab, setModalTab] = useState<'xtream' | 'm3u_url' | 'dailymotion' | 'single'>(
+    'xtream'
+  );
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
-  // Form states
   const [xtreamServer, setXtreamServer] = useState<string>('');
   const [xtreamUser, setXtreamUser] = useState<string>('');
   const [xtreamPass, setXtreamPass] = useState<string>('');
@@ -93,57 +134,45 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
   const [singleUrl, setSingleUrl] = useState<string>('');
   const [singleGroup, setSingleGroup] = useState<string>('Custom');
 
-  // Categories list tailored for Cricfy TV
-  const categories = useMemo(() => {
-    return [
-      "🏏 Live Matches",
-      "⚽ Sports",
-      "🔥 Top Indian Channels",
-      "⭐ Favorites",
-      "🎭 Entertainment",
-      "📰 News 24/7",
-      "🎬 Movies HD",
-      "🎵 Music Hits",
-      "🙏 Religious",
-      "📺 Dailymotion"
-    ];
-  }, []);
+  const activeCategoryLabel =
+    TV_CATEGORIES.find((c) => c.id === activeCategory)?.label || 'Live Channels';
 
-  // Filtered Channels
   const filteredChannels = useMemo(() => {
-    return allChannels.filter(c => {
-      const matchesSearch = !searchQuery || 
-        c.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    return allChannels.filter((c) => {
+      const matchesSearch =
+        !searchQuery ||
+        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         c.group.toLowerCase().includes(searchQuery.toLowerCase());
 
       if (!matchesSearch) return false;
 
-      if (activeCategory === "🔥 Top Indian Channels") return true;
-      if (activeCategory === "⭐ Favorites") return favoriteIds.includes(c.id);
-      if (activeCategory === "🏏 Live Matches") return c.group === "Sports";
-      if (activeCategory === "⚽ Sports") return c.group === "Sports";
-      if (activeCategory === "🎭 Entertainment") return c.group === "Entertainment";
-      if (activeCategory === "📰 News 24/7") return c.group === "News";
-      if (activeCategory === "🎬 Movies HD") return c.group === "Movies";
-      if (activeCategory === "🎵 Music Hits") return c.group === "Music";
-      if (activeCategory === "🙏 Religious") return c.group === "Religious";
-      if (activeCategory === "📺 Dailymotion") return c.group === "Dailymotion" || c.url.includes("dailymotion");
-      return c.group === activeCategory;
+      if (activeCategory === 'top_indian') return true;
+      if (activeCategory === 'favorites') return favoriteIds.includes(c.id);
+      if (activeCategory === 'live_matches' || activeCategory === 'sports')
+        return c.group === 'Sports';
+      if (activeCategory === 'entertainment') return c.group === 'Entertainment';
+      if (activeCategory === 'news') return c.group === 'News';
+      if (activeCategory === 'movies') return c.group === 'Movies';
+      if (activeCategory === 'music') return c.group === 'Music';
+      if (activeCategory === 'religious') return c.group === 'Religious';
+      if (activeCategory === 'dailymotion')
+        return c.group === 'Dailymotion' || c.url.includes('dailymotion');
+      return true;
     });
   }, [allChannels, activeCategory, searchQuery, favoriteIds]);
 
-  // Filtered Live Matches
   const filteredMatches = useMemo(() => {
     if (!searchQuery) return CRICFY_LIVE_MATCHES;
-    return CRICFY_LIVE_MATCHES.filter(m => 
-      m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      m.tournament.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      m.teamA.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      m.teamB.name.toLowerCase().includes(searchQuery.toLowerCase())
+    const q = searchQuery.toLowerCase();
+    return CRICFY_LIVE_MATCHES.filter(
+      (m) =>
+        m.title.toLowerCase().includes(q) ||
+        m.tournament.toLowerCase().includes(q) ||
+        m.teamA.name.toLowerCase().includes(q) ||
+        m.teamB.name.toLowerCase().includes(q)
     );
   }, [searchQuery]);
 
-  // Current stream URL and type helper
   const currentStreamInfo = useMemo(() => {
     if (currentMatch) {
       const server = currentMatch.servers[activeServerIndex] || currentMatch.servers[0];
@@ -157,20 +186,20 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
       };
     }
     if (currentChannel) {
-      const isDm = currentChannel.url.includes('dailymotion') || currentChannel.group === 'Dailymotion';
+      const isDm =
+        currentChannel.url.includes('dailymotion') || currentChannel.group === 'Dailymotion';
       return {
         title: currentChannel.name,
-        subtitle: `${currentChannel.group} • Cricfy Live Stream`,
+        subtitle: `${currentChannel.group} · Live Stream`,
         url: currentChannel.url,
         type: isDm ? 'dailymotion' : 'hls',
-        serverName: 'Server 1 (Default HLS)',
+        serverName: 'Primary HLS',
         badge: currentChannel.resolution || 'HD'
       };
     }
     return null;
   }, [currentMatch, currentChannel, activeServerIndex]);
 
-  // Helper for Dailymotion embed URL
   const getDailymotionEmbedUrl = (url: string) => {
     if (!url) return null;
     if (url.includes('dailymotion.com/embed/video/')) {
@@ -191,13 +220,12 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
     return null;
   }, [currentStreamInfo]);
 
-  // Play stream function with strict 144p zero-lag buffering
   const startStream = (url: string, name: string) => {
     const dmEmbed = getDailymotionEmbedUrl(url);
     if (dmEmbed) {
       setIsBuffering(false);
       setPlaybackError(null);
-      showToast?.(`Streaming ${name} on Dailymotion Player`, 'success');
+      showToast?.(`Streaming ${name}`, 'success');
       return;
     }
 
@@ -278,7 +306,7 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
           video.play().catch(() => {});
         });
 
-        showToast?.(`Streaming ${name} • Cricfy Live TV`, 'success');
+        showToast?.(`Streaming ${name}`, 'success');
       });
 
       hls.on(Hls.Events.ERROR, (_, errorData) => {
@@ -291,7 +319,7 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
               hls.recoverMediaError();
               break;
             default:
-              setPlaybackError('Stream unavailable. Try switching to Server 2 or another channel.');
+              setPlaybackError('Stream unavailable. Try another server or channel.');
               hls.destroy();
               break;
           }
@@ -306,12 +334,11 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
       });
       setIsBuffering(false);
     } else {
-      setPlaybackError('HLS playback not supported on this browser.');
+      setPlaybackError('HLS playback is not supported on this browser.');
       setIsBuffering(false);
     }
   };
 
-  // Launch Live Match
   const handlePlayMatch = (match: CricfyMatch, serverIdx = 0) => {
     setCurrentChannel(null);
     setCurrentMatch(match);
@@ -320,7 +347,6 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
     startStream(server.url, `${match.title} (${server.name})`);
   };
 
-  // Launch Tv Channel
   const handlePlayChannel = (channel: TvChannel) => {
     setCurrentMatch(null);
     setCurrentChannel(channel);
@@ -328,18 +354,16 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
     startStream(channel.url, channel.name);
   };
 
-  // Server switch handler
   const handleSwitchServer = (serverIdx: number) => {
     if (!currentMatch) return;
     setActiveServerIndex(serverIdx);
     const server = currentMatch.servers[serverIdx];
     if (server) {
       startStream(server.url, `${currentMatch.title} (${server.name})`);
-      showToast?.(`Switched to ${server.name} (${server.quality})`, 'info');
+      showToast?.(`Switched to ${server.name}`, 'info');
     }
   };
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (hlsRef.current) {
@@ -360,11 +384,10 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
   const handleRefreshStream = () => {
     if (currentStreamInfo) {
       startStream(currentStreamInfo.url, currentStreamInfo.title);
-      showToast?.('Reconnecting Cricfy stream...', 'info');
+      showToast?.('Reconnecting stream', 'info');
     }
   };
 
-  // Add custom stream handlers
   const handleAddSingleChannel = (e: React.FormEvent) => {
     e.preventDefault();
     if (!singleName.trim() || !singleUrl.trim()) return;
@@ -373,7 +396,7 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
       id: `custom-${Date.now()}`,
       name: singleName.trim(),
       group: singleGroup.trim() || 'Custom',
-      logo: '📺',
+      logo: '',
       url: singleUrl.trim(),
       resolution: 'Custom'
     };
@@ -388,7 +411,7 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
     setIsAddModalOpen(false);
     setSingleName('');
     setSingleUrl('');
-    showToast?.(`Added & streaming ${newChannel.name}`, 'success');
+    showToast?.(`Added ${newChannel.name}`, 'success');
   };
 
   const handleAddDailymotion = (e: React.FormEvent) => {
@@ -402,9 +425,9 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
 
     const newChannel: TvChannel = {
       id: `dailymotion-${Date.now()}`,
-      name: `Dailymotion Stream (${dailymotionInput.slice(0, 12)}...)`,
+      name: `Dailymotion (${dailymotionInput.slice(0, 12)})`,
       group: 'Dailymotion',
-      logo: 'https://images.seeklogo.com/logo-png/33/2/dailymotion-logo-png_seeklogo-339243.png',
+      logo: '',
       url: embedUrl,
       resolution: 'HD'
     };
@@ -418,7 +441,7 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
     handlePlayChannel(newChannel);
     setIsAddModalOpen(false);
     setDailymotionInput('');
-    showToast?.('Added Dailymotion stream to Cricfy TV', 'success');
+    showToast?.('Added Dailymotion stream', 'success');
   };
 
   const handleAddM3uUrl = async (e: React.FormEvent) => {
@@ -444,9 +467,9 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
       handlePlayChannel(parsed[0]);
       setIsAddModalOpen(false);
       setM3uUrlInput('');
-      showToast?.(`Imported ${parsed.length} channels to Cricfy TV`, 'success');
+      showToast?.(`Imported ${parsed.length} channels`, 'success');
     } catch (err: any) {
-      showToast?.(`Failed to download M3U: ${err.message || 'Network error'}`, 'error');
+      showToast?.(`Failed to import M3U: ${err.message || 'Network error'}`, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -457,7 +480,11 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
     if (!xtreamServer || !xtreamUser || !xtreamPass) return;
     setIsSubmitting(true);
     try {
-      const parsed = await fetchXtreamChannels(xtreamServer.trim(), xtreamUser.trim(), xtreamPass.trim());
+      const parsed = await fetchXtreamChannels(
+        xtreamServer.trim(),
+        xtreamUser.trim(),
+        xtreamPass.trim()
+      );
       if (parsed.length === 0) {
         showToast?.('No live channels retrieved from Xtream server', 'error');
         setIsSubmitting(false);
@@ -475,7 +502,7 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
       setXtreamServer('');
       setXtreamUser('');
       setXtreamPass('');
-      showToast?.(`Connected Xtream! Loaded ${parsed.length} channels`, 'success');
+      showToast?.(`Loaded ${parsed.length} Xtream channels`, 'success');
     } catch (err: any) {
       showToast?.(`Xtream connection failed: ${err.message || 'Invalid credentials'}`, 'error');
     } finally {
@@ -485,7 +512,7 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
 
   const handleDeleteCustomChannel = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    const updated = customChannels.filter(c => c.id !== id);
+    const updated = customChannels.filter((c) => c.id !== id);
     setCustomChannels(updated);
     try {
       localStorage.setItem('aura_custom_iptv_channels', JSON.stringify(updated));
@@ -494,750 +521,738 @@ export const TvView: React.FC<{ showToast?: (msg: string, type?: 'success' | 'er
   };
 
   return (
-    <div className="min-h-[calc(100vh-50px)] bg-[#07070b] text-white flex flex-col pb-28 select-none font-sans">
-      
+    <div className="w-full space-y-3 pb-44 sm:pb-48 select-none text-[var(--m3-on-surface)] animate-fade-in">
       {/* ========================================================================= */}
-      {/* 1. CRICFY TV STYLED MOBILE APP HEADER WITH FIRE LOGO                      */}
+      {/* SECTION 1: MATERIAL 3 EXPRESSIVE CRICFY LIVE TV HEADER & CATEGORY RAIL    */}
       {/* ========================================================================= */}
-      <header className="sticky top-0 z-30 bg-[#0c0c14]/95 backdrop-blur-2xl border-b border-red-500/25 px-3 sm:px-6 py-2.5 sm:py-3 shadow-2xl">
-        <div className="max-w-7xl mx-auto flex flex-col gap-2.5">
-          
-          {/* Top Bar Row */}
-          <div className="flex items-center justify-between gap-2">
-            
-            {/* Left: Cricfy TV Brand Badge */}
-            <div className="flex items-center gap-2.5">
-              {(currentMatch || currentChannel) && (
-                <button
-                  onClick={() => {
-                    setCurrentMatch(null);
-                    setCurrentChannel(null);
-                  }}
-                  className="h-8.5 px-2.5 rounded-xl bg-zinc-900 border border-red-500/40 hover:bg-zinc-800 text-white transition cursor-pointer flex items-center gap-1 text-xs font-bold active:scale-95 shadow-md shrink-0"
-                  title="Back to Cricfy Home"
-                >
-                  <ArrowLeft size={14} /> Back
-                </button>
-              )}
-
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-red-600 via-rose-600 to-amber-500 p-0.5 shadow-lg shadow-red-600/40 shrink-0">
-                  <div className="w-full h-full bg-[#12121a] rounded-[10px] flex items-center justify-center">
-                    <span className="text-lg">🏏</span>
-                  </div>
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-base sm:text-lg font-black tracking-tight bg-gradient-to-r from-red-500 via-rose-400 to-amber-400 bg-clip-text text-transparent">
-                      CRICFY TV
-                    </span>
-                    <span className="px-1.5 py-0.2 rounded-md bg-red-600/20 text-red-400 border border-red-500/30 text-[8.5px] font-black uppercase tracking-wider flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" /> LIVE
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-zinc-400 font-medium hidden xs:block -mt-0.5">
-                    Live Cricket, Multi-Server IPTV & Sports
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Right: Quick Action Buttons */}
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              {/* Zero-Lag 144p Switch */}
+      <section className="m3-edge-section border-t-0 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            {(currentMatch || currentChannel) && (
               <button
+                type="button"
                 onClick={() => {
-                  const next = !isStrict144pMode;
-                  setIsStrict144pMode(next);
-                  showToast?.(next ? '144p Zero-Lag Mode (320kbps buffer) ON' : 'HD Auto Quality ON', 'info');
+                  setCurrentMatch(null);
+                  setCurrentChannel(null);
                 }}
-                className={`h-8 sm:h-8.5 px-2.5 rounded-xl text-[10px] font-black flex items-center gap-1 border transition cursor-pointer active:scale-95 ${
-                  isStrict144pMode 
-                    ? 'bg-amber-500/15 text-amber-400 border-amber-500/30' 
-                    : 'bg-zinc-900 text-zinc-400 border-white/10'
-                }`}
-                title="Toggle 144p Zero-Lag Mode"
+                className="h-10 px-3.5 rounded-full m3-sub-card text-[var(--m3-on-surface)] text-xs font-bold flex items-center gap-1.5 m3-expressive-bounce cursor-pointer shrink-0"
               >
-                <Zap size={11} className={isStrict144pMode ? 'fill-amber-400 text-amber-400' : ''} />
-                <span>{isStrict144pMode ? '144p Fast' : 'HD Auto'}</span>
-              </button>
-
-              {/* Add Stream Button */}
-              <button
-                onClick={() => setIsAddModalOpen(true)}
-                className="h-8 sm:h-8.5 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-[11px] font-black tracking-wide uppercase shadow-md shadow-red-600/30 flex items-center gap-1 transition active:scale-95 cursor-pointer shrink-0"
-              >
-                <Plus size={13} /> Add
-              </button>
-            </div>
-          </div>
-
-          {/* Search Input Bar */}
-          <div className="relative w-full">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
-            <input 
-              value={searchQuery} 
-              onChange={e => setSearchQuery(e.target.value)} 
-              placeholder="Search live cricket, matches, channels..." 
-              className="w-full h-8.5 bg-zinc-900/90 border border-white/10 rounded-xl pl-8.5 pr-8 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500/30 font-medium" 
-            />
-            {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white cursor-pointer w-4.5 h-4.5 rounded-full bg-zinc-800 flex items-center justify-center text-[9px]">
-                ✕
+                <ArrowLeft size={15} />
+                <span>Back</span>
               </button>
             )}
-          </div>
 
-          {/* Cricfy Breaking News / Live Ticker */}
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-red-950/40 border border-red-500/20 text-[10px] text-zinc-300 overflow-hidden">
-            <span className="font-black text-amber-400 uppercase tracking-wider flex items-center gap-1 shrink-0">
-              <Flame size={12} className="text-red-500 animate-bounce" /> LIVE NOW:
-            </span>
-            <div className="truncate font-medium text-zinc-300">
-              🏏 ICC T20 & IPL 2026 Mega Clash • Star Sports 1 HD, Sports18, Sony Ten & Dailymotion Live Streams
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--m3-on-surface)] leading-tight">
+                Cricfy Live TV
+              </h1>
+              <div className="flex items-center gap-2 text-xs font-medium text-[var(--m3-on-surface-variant)] tabular-nums mt-0.5">
+                <span className="text-[var(--m3-primary)] font-semibold">
+                  {filteredMatches.length} live matches
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{allChannels.length} channels</span>
+              </div>
             </div>
           </div>
 
-          {/* Cricfy Horizontal Categories Pills */}
-          <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none pt-0.5">
-            {categories.map(cat => {
-              const isActive = activeCategory === cat;
-              return (
-                <button 
-                  key={cat} 
-                  onClick={() => setActiveCategory(cat)} 
-                  className={`h-7.5 px-3 rounded-lg text-[11px] font-black tracking-wide whitespace-nowrap transition-all cursor-pointer active:scale-95 select-none flex items-center gap-1 ${
-                    isActive 
-                      ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-md shadow-red-600/30 border border-red-400/40' 
-                      : 'bg-zinc-900/90 text-zinc-400 hover:bg-zinc-800 hover:text-white border border-white/[0.06]'
-                  }`}
-                >
-                  {cat}
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !isStrict144pMode;
+                setIsStrict144pMode(next);
+                showToast?.(next ? '144p Zero-Lag Mode enabled' : 'Auto HD Mode enabled', 'info');
+              }}
+              className={`h-11 px-4 rounded-full text-xs font-bold flex items-center gap-1.5 m3-expressive-bounce cursor-pointer border whitespace-nowrap ${
+                isStrict144pMode
+                  ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border-[var(--accent-primary)]/30'
+                  : 'm3-sub-card text-[var(--m3-on-surface-variant)]'
+              }`}
+              title="Toggle 144p Zero-Lag Mode"
+            >
+              <Zap size={14} className={isStrict144pMode ? 'fill-current' : ''} />
+              <span>{isStrict144pMode ? '144p Fast' : 'Auto HD'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="h-11 px-4.5 m3-filled-btn text-xs flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <Plus size={15} />
+              <span>Add Stream</span>
+            </button>
           </div>
         </div>
-      </header>
+
+        {/* M3 Pill Search Field */}
+        <div className="relative w-full">
+          <Search
+            size={16}
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)] pointer-events-none"
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search live cricket matches, sports, or Indian TV channels"
+            className="w-full h-11 pl-11 pr-10 rounded-full bg-[var(--m3-surface-container-high)] border border-transparent focus:border-[var(--accent-primary)] focus:bg-[var(--m3-surface-container-lowest)] dark:focus:bg-[var(--m3-surface-container)] focus:outline-none text-sm font-medium text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-variant)] transition-colors"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-highest)] cursor-pointer"
+              title="Clear search"
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
+
+        {/* Expressive Category Filter Chips */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+          {TV_CATEGORIES.map((cat) => {
+            const isActive = activeCategory === cat.id;
+            const Icon = cat.icon;
+            return (
+              <button
+                type="button"
+                key={cat.id}
+                onClick={() => setActiveCategory(cat.id)}
+                className={`h-10 px-4 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer m3-expressive-bounce flex items-center gap-1.5 shrink-0 ${
+                  isActive
+                    ? 'm3-filled-btn'
+                    : 'm3-sub-card text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'
+                }`}
+              >
+                <Icon size={14} />
+                <span>{cat.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* ========================================================================= */}
-      {/* 2. MAIN BODY: EMBEDDED CRICFY PLAYER OR FULL CRICFY TV SCREEN            */}
+      {/* SECTION 2: EMBEDDED EXPRESSIVE STREAM PLAYER (ACTIVE WHEN STREAMING)      */}
       {/* ========================================================================= */}
-      <main className="max-w-7xl mx-auto w-full px-3 sm:px-6 mt-3 sm:mt-5 flex-1 flex flex-col space-y-5">
-        
-        {/* ========================================================================= */}
-        {/* A. EMBEDDED CRICFY TV PLAYER (When Match or Channel is active)             */}
-        {/* ========================================================================= */}
-        {(currentMatch || currentChannel) && currentStreamInfo && (
-          <div className="flex flex-col gap-3.5 animate-in fade-in duration-200">
-            
-            {/* Player Container */}
-            <div className="w-full max-w-5xl mx-auto aspect-video max-h-[68vh] bg-black rounded-2xl overflow-hidden border border-red-500/40 shadow-[0_16px_50px_rgba(225,29,72,0.3)] relative flex items-center justify-center">
-              {dailymotionEmbed ? (
-                <iframe
-                  src={dailymotionEmbed}
-                  className="w-full h-full border-0 bg-black"
-                  allow="autoplay; fullscreen; picture-in-picture"
-                  allowFullScreen
-                  title={currentStreamInfo.title}
+      {(currentMatch || currentChannel) && currentStreamInfo && (
+        <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-5 space-y-4 animate-fade-in">
+          <div className="w-full max-w-5xl mx-auto aspect-video max-h-[68vh] bg-black rounded-[26px] overflow-hidden border border-[var(--m3-outline-variant)] m3-elevation-3 relative flex items-center justify-center">
+            {dailymotionEmbed ? (
+              <iframe
+                src={dailymotionEmbed}
+                className="w-full h-full border-0 bg-black"
+                allow="autoplay; fullscreen; picture-in-picture"
+                allowFullScreen
+                title={currentStreamInfo.title}
+              />
+            ) : (
+              <video
+                ref={videoRef}
+                controls
+                playsInline
+                className="w-full h-full object-contain bg-black"
+              />
+            )}
+
+            {isBuffering && !dailymotionEmbed && (
+              <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-3 z-10 pointer-events-none">
+                <div
+                  className="w-9 h-9 rounded-full border-3 border-t-transparent animate-spin"
+                  style={{ borderColor: 'var(--accent-primary)', borderTopColor: 'transparent' }}
                 />
-              ) : (
-                <video 
-                  ref={videoRef} 
-                  controls 
-                  playsInline 
-                  className="w-full h-full object-contain bg-black" 
-                />
-              )}
-
-              {/* Buffering Indicator */}
-              {isBuffering && !dailymotionEmbed && (
-                <div className="absolute inset-0 bg-black/80 backdrop-blur-xs flex flex-col items-center justify-center gap-2 z-10 pointer-events-none">
-                  <div className="w-9 h-9 rounded-full border-3 border-red-500 border-t-transparent animate-spin" />
-                  <div className="text-[10px] font-black tracking-widest text-red-400 uppercase">
-                    Connecting Cricfy Zero-Lag Server...
-                  </div>
-                </div>
-              )}
-
-              {/* Playback Error Overlay */}
-              {playbackError && !dailymotionEmbed && (
-                <div className="absolute inset-0 bg-black/95 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center z-10">
-                  <div className="w-10 h-10 rounded-xl bg-red-500/20 text-red-500 flex items-center justify-center mb-2 border border-red-500/30">
-                    <AlertCircle size={20} />
-                  </div>
-                  <div className="text-xs font-bold text-white">Stream Unavailable</div>
-                  <p className="text-[11px] text-zinc-400 mt-0.5 max-w-xs">{playbackError}</p>
-                  
-                  {/* Quick Server Switch */}
-                  {currentMatch && currentMatch.servers.length > 1 && (
-                    <div className="flex flex-wrap gap-1.5 mt-3 justify-center">
-                      {currentMatch.servers.map((srv, idx) => (
-                        <button
-                          key={srv.id}
-                          onClick={() => handleSwitchServer(idx)}
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
-                            activeServerIndex === idx 
-                              ? 'bg-red-600 text-white border-red-500' 
-                              : 'bg-zinc-800 text-zinc-300 border-white/10'
-                          }`}
-                        >
-                          {srv.name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  <button
-                    onClick={handleRefreshStream}
-                    className="mt-3 px-4 py-1.5 bg-red-600 hover:bg-red-500 text-white rounded-lg text-xs font-bold transition shadow-md cursor-pointer"
-                  >
-                    Retry Stream
-                  </button>
-                </div>
-              )}
-
-              {/* Live Badge Overlay */}
-              <div className="absolute top-2.5 left-2.5 bg-black/85 backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/15 flex items-center gap-1.5 shadow-xl">
-                <span className="w-2 h-2 bg-red-600 rounded-full animate-pulse shadow-[0_0_8px_rgba(225,29,72,0.9)]" />
-                <span className="text-[9px] font-black tracking-widest text-white">CRICFY LIVE</span>
-                <span className="text-zinc-600">|</span>
-                <span className="text-[9px] font-bold text-red-400 truncate max-w-[140px] sm:max-w-[220px]">
-                  {currentStreamInfo.title}
-                </span>
-              </div>
-            </div>
-
-            {/* Cricfy Multi-Server Switcher Bar */}
-            {currentMatch && currentMatch.servers.length > 0 && (
-              <div className="max-w-5xl mx-auto w-full bg-[#101018] border border-red-500/25 rounded-xl p-2.5 sm:p-3 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="flex items-center gap-1.5">
-                  <Server size={14} className="text-red-500 shrink-0" />
-                  <span className="text-[11px] font-black uppercase tracking-wider text-zinc-300">
-                    Cricfy Server Switcher:
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {currentMatch.servers.map((srv, idx) => {
-                    const isSelected = activeServerIndex === idx;
-                    return (
-                      <button
-                        key={srv.id}
-                        onClick={() => handleSwitchServer(idx)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 border transition cursor-pointer active:scale-95 ${
-                          isSelected 
-                            ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white border-red-400 shadow-sm' 
-                            : 'bg-zinc-900 text-zinc-400 border-white/10 hover:text-white'
-                        }`}
-                      >
-                        <Zap size={10} className={isSelected ? 'text-amber-300 fill-amber-300' : 'text-zinc-500'} />
-                        <span>{srv.name}</span>
-                        <span className={`text-[8.5px] px-1 py-0.2 rounded ${
-                          isSelected ? 'bg-black/40 text-amber-200' : 'bg-zinc-800 text-zinc-400'
-                        }`}>
-                          {srv.quality}
-                        </span>
-                      </button>
-                    );
-                  })}
+                <div className="text-xs font-semibold text-white">
+                  Connecting zero-lag stream...
                 </div>
               </div>
             )}
 
-            {/* Stream Info & Controls */}
-            <div className="max-w-5xl mx-auto w-full bg-[#101018] border border-white/10 rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm sm:text-base font-black text-white">{currentStreamInfo.title}</h2>
-                  <span className="px-1.5 py-0.2 rounded bg-red-600/20 text-red-400 border border-red-500/30 text-[9px] font-black uppercase">
-                    {currentStreamInfo.badge}
-                  </span>
+            {playbackError && !dailymotionEmbed && (
+              <div className="absolute inset-0 bg-black/92 flex flex-col items-center justify-center p-5 text-center z-10">
+                <div className="w-12 h-12 rounded-[18px] bg-red-500/20 text-red-400 flex items-center justify-center mb-3">
+                  <AlertCircle size={22} />
                 </div>
-                <p className="text-[11px] text-zinc-400 mt-0.5">{currentStreamInfo.subtitle}</p>
-                <div className="flex items-center gap-2 mt-1.5 text-[9.5px] text-zinc-400">
-                  <span className="text-amber-400 font-bold flex items-center gap-1">
-                    <Activity size={10} /> {dailymotionEmbed ? 'Dailymotion HD' : stats.quality}
-                  </span>
-                  <span>•</span>
-                  <span>{stats.bitrate}</span>
-                  <span>•</span>
-                  <span className="text-emerald-400 font-bold flex items-center gap-1">
-                    <Wifi size={10} /> Zero-Lag Active
-                  </span>
-                </div>
-              </div>
+                <div className="font-display text-base font-bold text-white">Stream Unavailable</div>
+                <p className="text-xs text-zinc-400 mt-1 max-w-xs">{playbackError}</p>
 
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleRefreshStream}
-                  className="h-8.5 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-300 hover:text-white text-[11px] font-bold transition flex items-center gap-1 cursor-pointer active:scale-95"
-                >
-                  <RotateCw size={13} /> Reconnect
-                </button>
-                {!dailymotionEmbed && (
-                  <button
-                    onClick={handleFullscreen}
-                    className="h-8.5 px-3.5 rounded-lg bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-[11px] font-black tracking-wider uppercase shadow-md shadow-red-600/30 flex items-center gap-1 transition cursor-pointer active:scale-95"
-                  >
-                    <Maximize2 size={13} /> Fullscreen
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Quick Channel Surfing Rail */}
-            <div className="max-w-5xl mx-auto w-full pt-1">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-black uppercase tracking-wider text-zinc-400 flex items-center gap-1">
-                  <Layers size={13} className="text-red-500" /> Surf Channels
-                </span>
-              </div>
-              <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-                {allChannels.slice(0, 18).map(ch => (
-                  <button
-                    key={`quick-${ch.id}`}
-                    onClick={() => handlePlayChannel(ch)}
-                    className="h-9 px-2.5 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 hover:border-red-500/50 flex items-center gap-2 transition cursor-pointer active:scale-95 shrink-0 text-left"
-                  >
-                    <div className="w-5.5 h-5.5 rounded bg-zinc-800 flex items-center justify-center text-[10px] overflow-hidden shrink-0">
-                      {ch.logo && ch.logo.startsWith('http') ? (
-                        <img src={ch.logo} alt={ch.name} className="w-full h-full object-cover" />
-                      ) : (
-                        <span>📺</span>
-                      )}
-                    </div>
-                    <span className="text-[11px] font-bold text-zinc-200 truncate max-w-[110px]">{ch.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* B. CRICFY TV LIVE MATCHES & CRICKET FIXTURES (HALLMARK)                   */}
-        {/* ========================================================================= */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between border-b border-red-500/20 pb-2">
-            <div className="flex items-center gap-1.5">
-              <Trophy size={16} className="text-amber-400" />
-              <h2 className="text-xs sm:text-sm font-black tracking-tight text-white uppercase">
-                🏏 Cricfy Live Cricket & Matches
-              </h2>
-            </div>
-            <span className="text-[9.5px] font-bold text-red-400 animate-pulse">
-              ● {filteredMatches.length} MATCHES LIVE
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {filteredMatches.map(match => (
-              <div 
-                key={match.id}
-                className="bg-gradient-to-br from-[#12121a] via-[#0f0f16] to-[#09090e] border border-red-500/25 hover:border-red-500/60 rounded-2xl p-3.5 sm:p-4 shadow-xl transition-all duration-200 relative overflow-hidden group"
-              >
-                {/* Red/Amber Accent Header Stripe */}
-                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-red-600 via-rose-500 to-amber-500" />
-
-                <div className="flex items-center justify-between text-xs mb-2.5">
-                  <span className="font-black text-amber-400 truncate max-w-[190px] sm:max-w-xs text-[11px]">
-                    {match.tournament}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-red-600/20 text-red-400 border border-red-500/40 text-[8.5px] font-black uppercase tracking-wider flex items-center gap-1 shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" /> LIVE NOW
-                  </span>
-                </div>
-
-                {/* Team A vs Team B Live Scoreboard */}
-                <div className="bg-black/60 rounded-xl p-2.5 border border-white/5 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-lg">{match.teamA.flag}</span>
-                      <span className="text-xs font-black text-white">{match.teamA.name}</span>
-                    </div>
-                    <span className="text-xs font-black text-amber-300">{match.teamA.score || 'Yet to Bat'}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-lg">{match.teamB.flag}</span>
-                      <span className="text-xs font-black text-white">{match.teamB.name}</span>
-                    </div>
-                    <span className="text-xs font-black text-zinc-300">{match.teamB.score || 'Yet to Bat'}</span>
-                  </div>
-                </div>
-
-                <div className="mt-2 text-[10px] text-zinc-400 font-medium">
-                  {match.statusText}
-                </div>
-
-                {/* Server Options & Watch Live Button */}
-                <div className="mt-3 pt-2.5 border-t border-white/5 flex flex-wrap items-center justify-between gap-1.5">
-                  <div className="flex flex-wrap gap-1">
-                    {match.servers.map((srv, idx) => (
+                {currentMatch && currentMatch.servers.length > 1 && (
+                  <div className="flex flex-wrap gap-2 mt-4 justify-center">
+                    {currentMatch.servers.map((srv, idx) => (
                       <button
+                        type="button"
                         key={srv.id}
-                        onClick={() => handlePlayMatch(match, idx)}
-                        className="px-2 py-0.8 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-white/10 text-[9.5px] font-bold flex items-center gap-1 transition cursor-pointer active:scale-95"
+                        onClick={() => handleSwitchServer(idx)}
+                        className={`h-9 px-3.5 rounded-full text-xs font-bold cursor-pointer ${
+                          activeServerIndex === idx
+                            ? 'm3-filled-btn'
+                            : 'bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
+                        }`}
                       >
-                        <Zap size={9} className="text-red-400" /> {srv.name}
+                        {srv.name}
                       </button>
                     ))}
                   </div>
+                )}
 
-                  <button
-                    onClick={() => handlePlayMatch(match, 0)}
-                    className="h-8 px-3 rounded-lg bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-[10.5px] font-black uppercase tracking-wider shadow-md shadow-red-600/30 flex items-center gap-1 transition active:scale-95 cursor-pointer ml-auto"
-                  >
-                    <Play size={11} className="fill-current" /> Watch Live
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleRefreshStream}
+                  className="mt-4 h-10 px-5 m3-filled-btn text-xs cursor-pointer"
+                >
+                  Retry Stream
+                </button>
               </div>
-            ))}
-          </div>
-        </section>
-
-        {/* ========================================================================= */}
-        {/* C. CRICFY CHANNELS CATALOG                                                */}
-        {/* ========================================================================= */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2">
-            <div className="flex items-center gap-1.5">
-              <TrendingUp size={16} className="text-red-500" />
-              <h2 className="text-xs sm:text-sm font-black tracking-tight text-white uppercase">
-                {activeCategory} ({filteredChannels.length})
-              </h2>
-            </div>
-            <span className="text-[10px] text-zinc-400">144p Zero-Lag Ready</span>
+            )}
           </div>
 
-          {filteredChannels.length === 0 ? (
-            <div className="h-44 flex flex-col items-center justify-center text-center p-4 bg-[#0e0e16] rounded-2xl border border-white/10">
-              <Tv2 size={32} className="text-zinc-600 mb-1.5" />
-              <div className="text-xs font-bold text-zinc-300">No channels found in this category</div>
-              <p className="text-[10px] text-zinc-500 mt-0.5 max-w-xs">Try selecting another category or add your custom M3U playlist.</p>
-              <button
-                onClick={() => setIsAddModalOpen(true)}
-                className="mt-3 h-8 px-3.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-bold transition cursor-pointer"
-              >
-                Add Stream
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
-              {filteredChannels.map(ch => {
-                const isCustom = ch.id.startsWith('custom-') || ch.id.startsWith('dailymotion-');
-                const isPlaying = currentChannel?.id === ch.id;
-                const isFav = favoriteIds.includes(ch.id);
+          {/* Multi-Server Switcher Strip */}
+          {currentMatch && currentMatch.servers.length > 0 && (
+            <div className="max-w-5xl mx-auto w-full m3-sub-card p-3.5 rounded-[22px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-[var(--m3-on-surface)]">
+                <Server size={15} className="text-[var(--m3-primary)] shrink-0" />
+                <span>Stream Servers</span>
+              </div>
 
-                return (
-                  <div
-                    key={ch.id}
-                    onClick={() => handlePlayChannel(ch)}
-                    className={`group bg-[#101018] hover:bg-[#151522] border rounded-xl p-3 flex flex-col justify-between transition-all duration-150 cursor-pointer shadow-md relative overflow-hidden active:scale-95 ${
-                      isPlaying 
-                        ? 'border-red-500 ring-2 ring-red-500/40 shadow-red-600/20' 
-                        : 'border-white/[0.08] hover:border-red-500/40'
-                    }`}
-                  >
-                    {/* Glowing active indicator */}
-                    {isPlaying && (
-                      <div className="absolute top-0 left-0 right-0 h-1 bg-red-500 animate-pulse" />
-                    )}
-
-                    <div>
-                      <div className="flex items-center justify-between mb-2.5">
-                        <div className="w-11 h-11 rounded-lg bg-zinc-900 border border-white/10 flex items-center justify-center text-base overflow-hidden shadow-inner group-hover:scale-105 transition-transform">
-                          {ch.logo && ch.logo.startsWith('http') ? (
-                            <img src={ch.logo} alt={ch.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <span>{ch.logo || '📺'}</span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1">
-                          {/* Favorite Star */}
-                          <button
-                            type="button"
-                            onClick={(e) => toggleFavorite(ch.id, e)}
-                            className="p-1 rounded-md text-zinc-500 hover:text-amber-400 transition"
-                            title="Favorite"
-                          >
-                            <Star size={13} className={isFav ? 'fill-amber-400 text-amber-400' : ''} />
-                          </button>
-
-                          <div className={`w-7 h-7 rounded-full flex items-center justify-center transition shadow-xs ${
-                            isPlaying 
-                              ? 'bg-red-600 text-white' 
-                              : 'bg-red-600/15 group-hover:bg-red-600 text-red-500 group-hover:text-white'
-                          }`}>
-                            <Play size={11} className="fill-current ml-0.5" />
-                          </div>
-                        </div>
-                      </div>
-
-                      <h3 className="text-[11px] font-black text-white group-hover:text-red-400 transition line-clamp-2 leading-snug">
-                        {ch.name}
-                      </h3>
-                    </div>
-
-                    <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-white/[0.06] text-[9px]">
-                      <span className="px-1.5 py-0.2 rounded bg-zinc-900 text-zinc-400 font-bold truncate max-w-[70px]">
-                        {ch.group}
-                      </span>
-                      <span className="text-red-400 font-black flex items-center gap-0.5">
-                        <Zap size={9} /> {ch.resolution || '144p'}
-                      </span>
-                    </div>
-
-                    {isCustom && (
-                      <button
-                        onClick={(e) => handleDeleteCustomChannel(ch.id, e)}
-                        className="absolute top-2 right-2 p-1 rounded bg-black/70 text-zinc-400 hover:text-red-400 hover:bg-red-500/20 transition opacity-0 group-hover:opacity-100"
-                        title="Remove Stream"
-                      >
-                        <Trash2 size={11} />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+              <div className="flex flex-wrap gap-1.5">
+                {currentMatch.servers.map((srv, idx) => {
+                  const isSelected = activeServerIndex === idx;
+                  return (
+                    <button
+                      type="button"
+                      key={srv.id}
+                      onClick={() => handleSwitchServer(idx)}
+                      className={`h-9 px-3.5 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer m3-expressive-bounce ${
+                        isSelected
+                          ? 'm3-filled-btn'
+                          : 'bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'
+                      }`}
+                    >
+                      <span>{srv.name}</span>
+                      <span className="opacity-75 font-mono text-[10px]">{srv.quality}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
-        </section>
 
-      </main>
+          {/* Stream Details & Playback Controls */}
+          <div className="max-w-5xl mx-auto w-full m3-sub-card p-4 rounded-[22px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="font-display text-base sm:text-lg font-bold text-[var(--m3-on-surface)] truncate">
+                {currentStreamInfo.title}
+              </h2>
+              <div className="flex items-center gap-2 mt-1 text-xs text-[var(--m3-on-surface-variant)] flex-wrap tabular-nums">
+                <span>{currentStreamInfo.subtitle}</span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 font-medium text-[var(--m3-primary)]">
+                  <Activity size={12} />
+                  {dailymotionEmbed ? 'Dailymotion HD' : stats.quality}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono">{stats.bitrate}</span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
+                  <Wifi size={12} /> Low latency
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleRefreshStream}
+                className="h-10 px-4 rounded-full m3-tonal-btn text-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCw size={14} />
+                <span>Reconnect</span>
+              </button>
+              {!dailymotionEmbed && (
+                <button
+                  type="button"
+                  onClick={handleFullscreen}
+                  className="h-10 px-4.5 m3-filled-btn text-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Maximize2 size={14} />
+                  <span>Fullscreen</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Quick Channel Surfing Rail */}
+          <div className="max-w-5xl mx-auto w-full space-y-2 pt-1">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--m3-on-surface-variant)]">
+              <Layers size={14} className="text-[var(--m3-primary)]" />
+              <span>Quick Switch Channels</span>
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+              {allChannels.slice(0, 18).map((ch) => (
+                <button
+                  type="button"
+                  key={`quick-${ch.id}`}
+                  onClick={() => handlePlayChannel(ch)}
+                  className="h-10 px-3 rounded-full m3-sub-card flex items-center gap-2 cursor-pointer m3-expressive-bounce shrink-0"
+                >
+                  <div className="w-6 h-6 rounded-lg bg-[var(--m3-surface-container-high)] flex items-center justify-center overflow-hidden shrink-0">
+                    {ch.logo && ch.logo.startsWith('http') ? (
+                      <img
+                        src={ch.logo}
+                        alt={ch.name}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Tv size={12} className="text-[var(--m3-on-surface-variant)]" />
+                    )}
+                  </div>
+                  <span className="text-xs font-semibold text-[var(--m3-on-surface)] truncate max-w-[120px]">
+                    {ch.name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ========================================================================= */}
-      {/* 3. ADD STREAM / XTREAM / M3U / DAILYMOTION MODAL                          */}
+      {/* SECTION 3: CRICFY LIVE CRICKET & MATCH SCORECARDS                         */}
+      {/* ========================================================================= */}
+      <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-4">
+        <div className="flex items-baseline justify-between pb-3 border-b border-[var(--m3-outline-variant)]">
+          <div className="flex items-center gap-2">
+            <Trophy size={18} className="text-[var(--m3-primary)]" />
+            <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--m3-on-surface)] tracking-tight">
+              Live Cricket & Fixtures
+            </h2>
+          </div>
+          <span className="text-xs font-semibold text-[var(--m3-primary)] tabular-nums">
+            {filteredMatches.length} live now
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filteredMatches.map((match) => (
+            <div
+              key={match.id}
+              className="m3-sub-card p-4 sm:p-5 rounded-[26px] flex flex-col justify-between space-y-4"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-[var(--m3-primary)] truncate">
+                  {match.tournament}
+                </span>
+                <span className="text-[11px] font-semibold text-red-600 dark:text-red-400 shrink-0">
+                  Live
+                </span>
+              </div>
+
+              {/* Tabular Match Scoreboard */}
+              <div className="rounded-[18px] bg-[var(--m3-surface-container)] p-3.5 space-y-2.5 border border-[var(--m3-outline-variant)]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-lg shrink-0">{match.teamA.flag}</span>
+                    <span className="text-sm font-bold text-[var(--m3-on-surface)] truncate">
+                      {match.teamA.name}
+                    </span>
+                  </div>
+                  <span className="font-mono text-sm font-bold text-[var(--m3-on-surface)] tabular-nums shrink-0">
+                    {match.teamA.score || 'Yet to bat'}
+                  </span>
+                </div>
+
+                <div className="h-px bg-[var(--m3-outline-variant)]" />
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-lg shrink-0">{match.teamB.flag}</span>
+                    <span className="text-sm font-bold text-[var(--m3-on-surface)] truncate">
+                      {match.teamB.name}
+                    </span>
+                  </div>
+                  <span className="font-mono text-sm font-semibold text-[var(--m3-on-surface-variant)] tabular-nums shrink-0">
+                    {match.teamB.score || 'Yet to bat'}
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-xs font-medium text-[var(--m3-on-surface-variant)]">
+                {match.statusText}
+              </p>
+
+              <div className="pt-3 border-t border-[var(--m3-outline-variant)] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {match.servers.map((srv, idx) => (
+                    <button
+                      type="button"
+                      key={srv.id}
+                      onClick={() => handlePlayMatch(match, idx)}
+                      className="h-9 px-3 rounded-full bg-[var(--m3-surface-container-high)] hover:bg-[var(--m3-primary-container)] text-[var(--m3-on-surface)] hover:text-[var(--m3-on-primary-container)] text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      {srv.name}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handlePlayMatch(match, 0)}
+                  className="h-10 px-4.5 m3-filled-btn text-xs flex items-center gap-1.5 cursor-pointer ml-auto"
+                >
+                  <Play size={13} className="fill-current" />
+                  <span>Watch Live</span>
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ========================================================================= */}
+      {/* SECTION 4: LIVE TV CHANNELS DIRECTORY                                     */}
+      {/* ========================================================================= */}
+      <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-4">
+        <div className="flex items-baseline justify-between pb-3 border-b border-[var(--m3-outline-variant)]">
+          <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--m3-on-surface)] tracking-tight">
+            {activeCategoryLabel}
+          </h2>
+          <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)] tabular-nums">
+            {filteredChannels.length} channels · 144p ready
+          </span>
+        </div>
+
+        {filteredChannels.length === 0 ? (
+          <div className="m3-sub-card py-12 flex flex-col items-center justify-center text-center p-6 rounded-[28px] border-dashed border-[var(--m3-outline)] max-w-md mx-auto">
+            <Tv2 size={32} className="text-[var(--m3-on-surface-variant)] mb-2" />
+            <div className="font-display text-base font-bold text-[var(--m3-on-surface)]">
+              No channels in this category
+            </div>
+            <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1">
+              Switch categories or import an M3U playlist to watch live streams.
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="mt-4 h-10 px-5 m3-filled-btn text-xs cursor-pointer"
+            >
+              Add Stream
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+            {filteredChannels.map((ch) => {
+              const isCustom = ch.id.startsWith('custom-') || ch.id.startsWith('dailymotion-');
+              const isPlaying = currentChannel?.id === ch.id;
+              const isFav = favoriteIds.includes(ch.id);
+
+              return (
+                <div
+                  key={ch.id}
+                  onClick={() => handlePlayChannel(ch)}
+                  className={`m3-sub-card p-3.5 rounded-[22px] group flex flex-col justify-between cursor-pointer relative overflow-hidden m3-expressive-bounce ${
+                    isPlaying
+                      ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/40 bg-[var(--m3-primary-container)]/25'
+                      : ''
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-12 h-12 rounded-[16px] bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] flex items-center justify-center overflow-hidden shrink-0">
+                        {ch.logo && ch.logo.startsWith('http') ? (
+                          <img
+                            src={ch.logo}
+                            alt={ch.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-contain p-1"
+                          />
+                        ) : (
+                          <Tv size={20} className="text-[var(--m3-on-surface-variant)]" />
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={(e) => toggleFavorite(ch.id, e)}
+                          className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
+                          title={isFav ? 'Remove favorite' : 'Favorite channel'}
+                        >
+                          <Star
+                            size={14}
+                            className={isFav ? 'fill-amber-400 text-amber-500' : ''}
+                          />
+                        </button>
+
+                        <div
+                          className={`w-8 h-8 rounded-[12px] flex items-center justify-center transition-colors ${
+                            isPlaying
+                              ? 'text-white'
+                              : 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                          }`}
+                          style={isPlaying ? { backgroundColor: 'var(--accent-primary)' } : undefined}
+                        >
+                          <Play size={12} className="fill-current ml-0.5" />
+                        </div>
+                      </div>
+                    </div>
+
+                    <h3 className="text-xs sm:text-sm font-bold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] transition-colors line-clamp-2 leading-snug">
+                      {ch.name}
+                    </h3>
+                  </div>
+
+                  <div className="flex items-center justify-between mt-3 pt-2 border-t border-[var(--m3-outline-variant)] text-[11px] text-[var(--m3-on-surface-variant)] tabular-nums">
+                    <span className="truncate max-w-[85px]">{ch.group}</span>
+                    <span className="font-mono font-semibold text-[var(--m3-primary)]">
+                      {ch.resolution || '144p'}
+                    </span>
+                  </div>
+
+                  {isCustom && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleDeleteCustomChannel(ch.id, e)}
+                      className="absolute top-2 right-2 w-7 h-7 rounded-full bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)] hover:text-red-500 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                      title="Remove custom stream"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* ========================================================================= */}
+      {/* M3 EXPRESSIVE ADD STREAM MODAL                                            */}
       {/* ========================================================================= */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-[#121218] border border-red-500/30 rounded-2xl w-full max-w-md p-5 sm:p-6 shadow-2xl relative overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-red-600 via-rose-500 to-amber-500" />
-            
-            <button 
+        <div className="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] border border-[var(--m3-outline-variant)] rounded-[30px] w-full max-w-md p-6 m3-elevation-3 relative space-y-4 animate-scale-in">
+            <button
+              type="button"
               onClick={() => setIsAddModalOpen(false)}
-              className="absolute top-4 right-4 w-7 h-7 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition cursor-pointer"
+              className="absolute top-5 right-5 w-9 h-9 rounded-full bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] flex items-center justify-center cursor-pointer"
+              title="Close"
             >
-              <X size={14} />
+              <X size={16} />
             </button>
 
-            <div className="flex items-center gap-2.5 mb-4">
-              <div className="w-9 h-9 rounded-xl bg-red-600/20 text-red-500 flex items-center justify-center border border-red-500/30">
-                <Video size={18} />
+            <div className="flex items-center gap-3 pr-8">
+              <div className="w-11 h-11 rounded-[16px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center shrink-0">
+                <Video size={20} />
               </div>
               <div>
-                <h2 className="text-sm font-black text-white">Add Stream to Cricfy TV</h2>
-                <p className="text-[10px] text-zinc-400">Import via Xtream Codes, M3U playlist, or Dailymotion</p>
+                <h2 className="font-display text-lg font-bold">Add Live Stream</h2>
+                <p className="text-xs text-[var(--m3-on-surface-variant)]">
+                  Import via Xtream, M3U playlist, Dailymotion, or HLS URL
+                </p>
               </div>
             </div>
 
-            {/* Modal Tabs */}
-            <div className="flex border-b border-white/10 gap-1.5 text-xs">
-              <button
-                onClick={() => setModalTab('xtream')}
-                className={`pb-2 px-2.5 font-black text-[11px] border-b-2 transition cursor-pointer ${
-                  modalTab === 'xtream' ? 'border-red-500 text-white' : 'border-transparent text-zinc-400 hover:text-white'
-                }`}
-              >
-                Xtream Codes
-              </button>
-              <button
-                onClick={() => setModalTab('m3u_url')}
-                className={`pb-2 px-2.5 font-black text-[11px] border-b-2 transition cursor-pointer ${
-                  modalTab === 'm3u_url' ? 'border-red-500 text-white' : 'border-transparent text-zinc-400 hover:text-white'
-                }`}
-              >
-                M3U Playlist
-              </button>
-              <button
-                onClick={() => setModalTab('dailymotion')}
-                className={`pb-2 px-2.5 font-black text-[11px] border-b-2 transition cursor-pointer ${
-                  modalTab === 'dailymotion' ? 'border-red-500 text-white' : 'border-transparent text-zinc-400 hover:text-white'
-                }`}
-              >
-                Dailymotion
-              </button>
-              <button
-                onClick={() => setModalTab('single')}
-                className={`pb-2 px-2.5 font-black text-[11px] border-b-2 transition cursor-pointer ${
-                  modalTab === 'single' ? 'border-red-500 text-white' : 'border-transparent text-zinc-400 hover:text-white'
-                }`}
-              >
-                Single Link
-              </button>
+            {/* Connected Tab Strip */}
+            <div className="m3-segmented-group w-full grid grid-cols-4">
+              {(
+                [
+                  { id: 'xtream', label: 'Xtream' },
+                  { id: 'm3u_url', label: 'M3U' },
+                  { id: 'dailymotion', label: 'DM' },
+                  { id: 'single', label: 'Direct' }
+                ] as const
+              ).map((t) => (
+                <button
+                  type="button"
+                  key={t.id}
+                  onClick={() => setModalTab(t.id)}
+                  className={`h-9 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                    modalTab === t.id
+                      ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                      : 'text-[var(--m3-on-surface-variant)]'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
 
-            {/* Tab 1: Xtream Codes */}
             {modalTab === 'xtream' && (
-              <form onSubmit={handleAddXtream} className="mt-3.5 space-y-2.5">
+              <form onSubmit={handleAddXtream} className="space-y-3">
                 <div>
-                  <label className="block text-[9px] font-bold text-zinc-400 mb-1 uppercase tracking-wider">Server URL</label>
-                  <input 
-                    type="url" 
-                    value={xtreamServer} 
-                    onChange={e => setXtreamServer(e.target.value)} 
-                    placeholder="http://server.com:8080" 
-                    required 
-                    className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500 font-medium" 
+                  <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)] mb-1">
+                    Server URL
+                  </label>
+                  <input
+                    type="url"
+                    value={xtreamServer}
+                    onChange={(e) => setXtreamServer(e.target.value)}
+                    placeholder="http://server.com:8080"
+                    required
+                    className="w-full h-11 bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-[16px] px-3.5 text-sm text-[var(--m3-on-surface)] outline-none focus:border-[var(--accent-primary)]"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[9px] font-bold text-zinc-400 mb-1 uppercase tracking-wider">Username</label>
-                    <input 
-                      type="text" 
-                      value={xtreamUser} 
-                      onChange={e => setXtreamUser(e.target.value)} 
-                      placeholder="User" 
-                      required 
-                      className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500 font-medium" 
+                    <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)] mb-1">
+                      Username
+                    </label>
+                    <input
+                      type="text"
+                      value={xtreamUser}
+                      onChange={(e) => setXtreamUser(e.target.value)}
+                      placeholder="Username"
+                      required
+                      className="w-full h-11 bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-[16px] px-3.5 text-sm text-[var(--m3-on-surface)] outline-none focus:border-[var(--accent-primary)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[9px] font-bold text-zinc-400 mb-1 uppercase tracking-wider">Password</label>
-                    <input 
-                      type="password" 
-                      value={xtreamPass} 
-                      onChange={e => setXtreamPass(e.target.value)} 
-                      placeholder="Password" 
-                      required 
-                      className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500 font-medium" 
+                    <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)] mb-1">
+                      Password
+                    </label>
+                    <input
+                      type="password"
+                      value={xtreamPass}
+                      onChange={(e) => setXtreamPass(e.target.value)}
+                      placeholder="Password"
+                      required
+                      className="w-full h-11 bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-[16px] px-3.5 text-sm text-[var(--m3-on-surface)] outline-none focus:border-[var(--accent-primary)]"
                     />
                   </div>
                 </div>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full h-10 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white rounded-lg font-black text-xs tracking-wider uppercase transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-red-600/30 disabled:opacity-50 mt-1"
+                  className="w-full h-11 m3-filled-btn text-xs cursor-pointer disabled:opacity-50"
                 >
                   {isSubmitting ? 'Connecting...' : 'Connect Xtream'}
                 </button>
               </form>
             )}
 
-            {/* Tab 2: M3U URL */}
             {modalTab === 'm3u_url' && (
-              <form onSubmit={handleAddM3uUrl} className="mt-3.5 space-y-2.5">
+              <form onSubmit={handleAddM3uUrl} className="space-y-3">
                 <div>
-                  <label className="block text-[9px] font-bold text-zinc-400 mb-1 uppercase tracking-wider">M3U Playlist URL</label>
-                  <input 
-                    type="url" 
-                    value={m3uUrlInput} 
-                    onChange={e => setM3uUrlInput(e.target.value)} 
-                    placeholder="https://example.com/playlist.m3u" 
-                    required 
-                    className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500 font-medium" 
+                  <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)] mb-1">
+                    M3U Playlist URL
+                  </label>
+                  <input
+                    type="url"
+                    value={m3uUrlInput}
+                    onChange={(e) => setM3uUrlInput(e.target.value)}
+                    placeholder="https://example.com/playlist.m3u"
+                    required
+                    className="w-full h-11 bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-[16px] px-3.5 text-sm text-[var(--m3-on-surface)] outline-none focus:border-[var(--accent-primary)]"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full h-10 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white rounded-lg font-black text-xs tracking-wider uppercase transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-red-600/30 disabled:opacity-50 mt-1"
+                  className="w-full h-11 m3-filled-btn text-xs cursor-pointer disabled:opacity-50"
                 >
                   {isSubmitting ? 'Importing...' : 'Import M3U'}
                 </button>
               </form>
             )}
 
-            {/* Tab 3: Dailymotion */}
             {modalTab === 'dailymotion' && (
-              <form onSubmit={handleAddDailymotion} className="mt-3.5 space-y-2.5">
+              <form onSubmit={handleAddDailymotion} className="space-y-3">
                 <div>
-                  <label className="block text-[9px] font-bold text-zinc-400 mb-1 uppercase tracking-wider">Dailymotion URL or Video ID</label>
-                  <input 
-                    type="text" 
-                    value={dailymotionInput} 
-                    onChange={e => setDailymotionInput(e.target.value)} 
-                    placeholder="https://www.dailymotion.com/video/x8o192b or x8o192b" 
-                    required 
-                    className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500 font-medium" 
+                  <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)] mb-1">
+                    Dailymotion URL or Video ID
+                  </label>
+                  <input
+                    type="text"
+                    value={dailymotionInput}
+                    onChange={(e) => setDailymotionInput(e.target.value)}
+                    placeholder="https://www.dailymotion.com/video/x8o192b"
+                    required
+                    className="w-full h-11 bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-[16px] px-3.5 text-sm text-[var(--m3-on-surface)] outline-none focus:border-[var(--accent-primary)]"
                   />
-                </div>
-                <div className="p-2.5 bg-zinc-900/80 rounded-lg border border-white/10 text-[10px] text-zinc-400 flex items-center gap-1.5">
-                  <Sparkles size={12} className="text-red-400 shrink-0" />
-                  <span>Streams live inside Cricfy TV player in HD.</span>
                 </div>
                 <button
                   type="submit"
-                  className="w-full h-10 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-lg font-black text-xs tracking-wider uppercase transition cursor-pointer shadow-md shadow-cyan-600/30 mt-1"
+                  className="w-full h-11 m3-filled-btn text-xs cursor-pointer"
                 >
-                  Add Dailymotion
+                  Add Dailymotion Stream
                 </button>
               </form>
             )}
 
-            {/* Tab 4: Single Link */}
             {modalTab === 'single' && (
-              <form onSubmit={handleAddSingleChannel} className="mt-3.5 space-y-2.5">
+              <form onSubmit={handleAddSingleChannel} className="space-y-3">
                 <div>
-                  <label className="block text-[9px] font-bold text-zinc-400 mb-1 uppercase tracking-wider">Stream Name</label>
-                  <input 
-                    type="text" 
-                    value={singleName} 
-                    onChange={e => setSingleName(e.target.value)} 
-                    placeholder="e.g. Star Sports 1 HD" 
-                    required 
-                    className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500 font-medium" 
+                  <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)] mb-1">
+                    Channel Name
+                  </label>
+                  <input
+                    type="text"
+                    value={singleName}
+                    onChange={(e) => setSingleName(e.target.value)}
+                    placeholder="Star Sports 1 HD"
+                    required
+                    className="w-full h-11 bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-[16px] px-3.5 text-sm text-[var(--m3-on-surface)] outline-none focus:border-[var(--accent-primary)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[9px] font-bold text-zinc-400 mb-1 uppercase tracking-wider">Stream URL (.m3u8)</label>
-                  <input 
-                    type="url" 
-                    value={singleUrl} 
-                    onChange={e => setSingleUrl(e.target.value)} 
-                    placeholder="https://.../master.m3u8" 
-                    required 
-                    className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500 font-medium" 
+                  <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)] mb-1">
+                    HLS Stream URL (.m3u8)
+                  </label>
+                  <input
+                    type="url"
+                    value={singleUrl}
+                    onChange={(e) => setSingleUrl(e.target.value)}
+                    placeholder="https://.../master.m3u8"
+                    required
+                    className="w-full h-11 bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-[16px] px-3.5 text-sm text-[var(--m3-on-surface)] outline-none focus:border-[var(--accent-primary)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[9px] font-bold text-zinc-400 mb-1 uppercase tracking-wider">Category</label>
-                  <input 
-                    type="text" 
-                    value={singleGroup} 
-                    onChange={e => setSingleGroup(e.target.value)} 
-                    placeholder="Sports, News, Entertainment..." 
-                    className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500 font-medium" 
+                  <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)] mb-1">
+                    Category
+                  </label>
+                  <input
+                    type="text"
+                    value={singleGroup}
+                    onChange={(e) => setSingleGroup(e.target.value)}
+                    placeholder="Sports, News, Entertainment"
+                    className="w-full h-11 bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-[16px] px-3.5 text-sm text-[var(--m3-on-surface)] outline-none focus:border-[var(--accent-primary)]"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="w-full h-10 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white rounded-lg font-black text-xs tracking-wider uppercase transition cursor-pointer shadow-md shadow-red-600/30 mt-1"
+                  className="w-full h-11 m3-filled-btn text-xs cursor-pointer"
                 >
                   Save & Play
                 </button>
               </form>
             )}
 
-            {/* Quick Test Link */}
-            <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] text-zinc-400">
-              <span className="font-medium">Quick Test:</span>
-              <button 
-                type="button" 
+            <div className="pt-3 border-t border-[var(--m3-outline-variant)] flex items-center justify-between text-xs text-[var(--m3-on-surface-variant)]">
+              <span>Quick Test</span>
+              <button
+                type="button"
                 onClick={() => {
                   handlePlayChannel({
                     id: 'sample-rbs',
                     name: 'RBS Live HD Stream',
                     group: 'Sports',
-                    logo: '📡',
+                    logo: '',
                     url: RBS_SAMPLE_STREAM
                   });
                   setIsAddModalOpen(false);
                 }}
-                className="text-red-400 hover:text-red-300 font-bold underline cursor-pointer"
+                className="font-bold text-[var(--m3-primary)] hover:underline cursor-pointer"
               >
-                RBS 144p Zero-Lag Test
+                RBS 144p Test Stream
               </button>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 };

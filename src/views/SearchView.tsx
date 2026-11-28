@@ -54,6 +54,9 @@ import { JanmashtamiBanner } from '../components/JanmashtamiEffect';
 import { isJanmashtamiActive } from '../utils/janmashtami';
 import { getNetworkStatus, setLowNetworkMode, getOptimizedThumbnail } from '../utils/networkOptimizer';
 import { RedesignedSearchView } from '../components/RedesignedSearchView';
+import type { Channel as GeoTvChannel } from '../geotv/types/tv';
+import { ChannelLogoTile } from '../geotv/components/ChannelLogoTile';
+import { getCurrentProgramForChannel } from '../geotv/data/channels';
 
 interface SearchViewProps {
   onPlay: (track: Track) => void;
@@ -66,6 +69,8 @@ interface SearchViewProps {
   onOpenChannelDetails?: (channelName: string) => void;
   youtubeApiKey?: string;
   onShowToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  geotvChannels?: GeoTvChannel[];
+  onSelectLiveChannel?: (channel: GeoTvChannel) => void;
 }
 
 const YOUTUBE_FILTER_PILLS = [
@@ -86,7 +91,9 @@ export const SearchView: React.FC<SearchViewProps> = ({
   onOpenMetadata,
   onOpenChannelDetails,
   youtubeApiKey,
-  onShowToast
+  onShowToast,
+  geotvChannels = [],
+  onSelectLiveChannel
 }) => {
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Track[]>([]);
@@ -608,29 +615,30 @@ export const SearchView: React.FC<SearchViewProps> = ({
   const isResultsMode = hasSubmitted && query.trim().length > 0;
 
   return (
-    <div className="space-y-2.5 animate-fade-in pb-44 sm:pb-48 w-full px-0 relative min-h-screen text-slate-900 dark:text-gray-100">
+    <div className="space-y-2.5 animate-fade-in pb-44 sm:pb-48 w-full px-0 relative min-h-screen text-[var(--m3-on-surface)]">
       {/* MATERIAL 3 EXPRESSIVE EDGE-TO-EDGE SEARCH BAR SECTION */}
       <div
         ref={searchContainerRef}
         className="sticky top-14 z-30 pt-0 pb-0 bg-transparent transition-all w-full"
       >
-        <div className="m3-edge-section border-t-0 px-3 sm:px-6 lg:px-8 py-2.5 flex items-center gap-2 backdrop-blur-xl">
-          {/* Back Navigation Arrow */}
+        <div className="m3-edge-section border-t-0 px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-2.5 backdrop-blur-xl">
+          {/* Tonal Back Navigation Button */}
           <button
             type="button"
             onClick={handleBackToDiscovery}
-            className="w-11 h-11 rounded-[16px] m3-sub-card m3-expressive-bounce flex items-center justify-center shrink-0 cursor-pointer text-slate-700 dark:text-zinc-200 hover:text-rose-600 dark:hover:text-rose-400"
+            className="w-11 h-11 rounded-[18px] bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] m3-expressive-bounce flex items-center justify-center shrink-0 cursor-pointer text-[var(--m3-on-surface)] hover:bg-[var(--m3-primary-container)] hover:text-[var(--m3-on-primary-container)]"
             title="Back"
+            aria-label="Back to search discovery"
           >
             <ArrowLeft size={20} />
           </button>
 
-          {/* Main Search Input Container */}
+          {/* M3 Expressive Pill Search Input */}
           <form onSubmit={handleSubmit} className="relative flex-1 min-w-0">
             <div className="relative flex items-center">
               <Search
-                size={16}
-                className="absolute left-3.5 text-slate-400 dark:text-zinc-500 pointer-events-none"
+                size={17}
+                className="absolute left-4 text-[var(--m3-on-surface-variant)] pointer-events-none"
               />
               <input
                 ref={inputRef}
@@ -647,10 +655,10 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder="Search YouTube music & videos"
-                className="w-full h-11 pl-10 pr-11 focus:outline-none font-medium text-[15px] sm:text-[16px] transition-colors bg-[var(--m3-surface-container-lowest)] dark:bg-[var(--m3-surface-container-high)] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 rounded-[18px] border border-[var(--m3-outline-variant)] focus:border-rose-500"
+                className="w-full h-11 pl-11 pr-11 focus:outline-none font-medium text-[15px] transition-all bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-variant)] rounded-full border border-[var(--m3-outline-variant)] focus:border-[var(--accent-primary)] focus:bg-[var(--m3-surface-container-lowest)] dark:focus:bg-[var(--m3-surface-container-highest)]"
               />
 
-              <div className="absolute right-2 flex items-center gap-1">
+              <div className="absolute right-1.5 flex items-center gap-1">
                 {query && (
                   <button
                     type="button"
@@ -661,49 +669,105 @@ export const SearchView: React.FC<SearchViewProps> = ({
                       setShowDropdown(true);
                       inputRef.current?.focus();
                     }}
-                    className="w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                    className="w-8 h-8 flex items-center justify-center rounded-full text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container-highest)] transition-colors cursor-pointer"
                     title="Clear search"
+                    aria-label="Clear search"
                   >
-                    <X size={17} />
+                    <X size={16} />
                   </button>
                 )}
               </div>
             </div>
           </form>
 
-          {/* Standalone M3 Tonal Voice Search Mic Button */}
+          {/* M3 Tonal Voice Search Squircle Button */}
           <button
             type="button"
             onClick={() => setShowVoiceModal(true)}
-            className="w-11 h-11 rounded-[16px] flex items-center justify-center shrink-0 cursor-pointer bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300 border border-rose-500/25 m3-expressive-bounce"
+            className="w-11 h-11 rounded-[18px] flex items-center justify-center shrink-0 cursor-pointer bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)] m3-expressive-bounce"
             title="Search with your voice"
+            aria-label="Voice search"
           >
             <Mic size={20} />
           </button>
         </div>
       </div>
 
+      {/* MATCHING GEOTV ULTRA LIVE INDIAN TV CHANNELS STRIP */}
+      {query.trim().length >= 2 && geotvChannels.length > 0 && onSelectLiveChannel && (() => {
+        const qLower = query.trim().toLowerCase();
+        const matchedChannels = geotvChannels
+          .filter(
+            (ch) =>
+              ch.name.toLowerCase().includes(qLower) ||
+              ch.shortName.toLowerCase().includes(qLower) ||
+              ch.genre.toLowerCase().includes(qLower) ||
+              ch.language.toLowerCase().includes(qLower)
+          )
+          .slice(0, 12);
+        if (matchedChannels.length === 0) return null;
+        return (
+          <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Radio size={15} className="text-[var(--m3-primary)]" />
+                <h2 className="font-display text-sm sm:text-base font-bold text-[var(--m3-on-surface)]">
+                  Live TV Channels
+                </h2>
+              </div>
+              <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)] tabular-nums">
+                {matchedChannels.length} live matches
+              </span>
+            </div>
+            <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+              {matchedChannels.map((ch) => {
+                const prog = getCurrentProgramForChannel(ch);
+                return (
+                  <button
+                    key={`search-tv-${ch.id}`}
+                    type="button"
+                    onClick={() => onSelectLiveChannel(ch)}
+                    className="m3-sub-card p-3 rounded-[20px] flex items-center gap-3 min-w-[220px] max-w-[260px] text-left cursor-pointer m3-expressive-bounce shrink-0"
+                  >
+                    <ChannelLogoTile channel={ch} size="sm" showName={false} />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-[var(--m3-on-surface)] truncate">
+                        {ch.name}
+                      </div>
+                      <div className="text-[11px] text-[var(--m3-on-surface-variant)] truncate mt-0.5">
+                        {prog.title}
+                      </div>
+                      <div className="text-[10px] font-semibold text-[var(--m3-primary)] mt-1">
+                        {ch.language} · {ch.genre}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
+
       {/* VIEW SWITCHER: Active YouTube Search Results View OR Redesigned Search Suggestions */}
       {isResultsMode ? (
         <div className="space-y-2.5 animate-fade-in">
           {/* SECTION 1: FILTER CHIPS & TOOLBAR */}
-          <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-3">
+          <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-3">
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
               <button
                 type="button"
                 onClick={() => setShowFilterModal(true)}
-                className={`min-h-[40px] px-3.5 rounded-[16px] text-xs font-bold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer m3-expressive-bounce whitespace-nowrap ${
+                className={`min-h-[40px] px-4 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer m3-expressive-bounce whitespace-nowrap ${
                   hasActiveCustomFilters
-                    ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
-                    : 'm3-sub-card text-slate-700 dark:text-zinc-200'
+                    ? 'm3-filled-btn'
+                    : 'bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface)] border border-[var(--m3-outline-variant)] hover:border-[var(--m3-outline)]'
                 }`}
                 title="Filter results"
               >
                 <SlidersHorizontal size={14} />
                 <span>Filters</span>
-                {hasActiveCustomFilters && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                )}
+                {hasActiveCustomFilters && <Check size={13} className="stroke-[2.75]" />}
               </button>
 
               {[
@@ -752,12 +816,13 @@ export const SearchView: React.FC<SearchViewProps> = ({
                         executeSearch(query, chip.id as any, true);
                       }
                     }}
-                    className={`min-h-[40px] px-3.5 rounded-[16px] text-xs font-bold transition-all shrink-0 cursor-pointer m3-expressive-bounce flex items-center gap-1.5 whitespace-nowrap ${
+                    className={`min-h-[40px] px-4 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer m3-expressive-bounce flex items-center gap-1.5 whitespace-nowrap ${
                       isSelected
-                        ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
-                        : 'm3-sub-card text-slate-700 dark:text-zinc-200'
+                        ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)]'
+                        : 'bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface-variant)] border border-[var(--m3-outline-variant)] hover:text-[var(--m3-on-surface)]'
                     }`}
                   >
+                    {isSelected && <Check size={13} className="stroke-[2.75]" />}
                     <span>{chip.label}</span>
                   </button>
                 );
@@ -767,11 +832,11 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
           {/* Low Network Mode Status Banner */}
           {isLowNetworkActive && (
-            <section className="m3-edge-section border-indigo-500/35 bg-indigo-500/10 px-3.5 sm:px-6 lg:px-8 py-3 flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300">
-              <div className="flex items-center gap-2 min-w-0">
-                <Zap size={15} className="fill-indigo-500 text-indigo-500 shrink-0" />
-                <span className="truncate">
-                  <strong>Zero-Buffer Mode Active</strong>: Optimized stream & compressed previews.
+            <section className="m3-edge-section bg-[var(--m3-tertiary-container)] text-[var(--m3-on-tertiary-container)] px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Zap size={15} className="fill-current shrink-0" />
+                <span className="truncate font-medium">
+                  <strong className="font-bold">Zero-Buffer Mode active</strong> · Optimized streams and compressed previews
                 </span>
               </div>
               <button
@@ -781,7 +846,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                   setIsLowNetworkActive(false);
                   onShowToast('Switched to Standard HD streaming', 'info');
                 }}
-                className="text-[11px] underline font-bold hover:text-slate-900 dark:hover:text-white shrink-0 ml-2 cursor-pointer"
+                className="min-h-[34px] px-3 rounded-full bg-[var(--m3-surface-container-lowest)]/70 dark:bg-black/25 text-xs font-bold shrink-0 ml-2 cursor-pointer m3-expressive-bounce"
               >
                 Disable
               </button>
@@ -790,18 +855,21 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
           {/* SECTION 2: SHORTS SHELF */}
           {(activeFilter === 'shorts' || displayedSearchResults.length >= 4) && (
-            <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3">
-              <div className="flex items-center justify-between pb-2.5 border-b border-[var(--m3-outline-variant)]">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-[10px] bg-rose-600 flex items-center justify-center text-white shadow-xs">
-                    <Play size={12} className="fill-white ml-0.5" />
+            <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3.5">
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--m3-outline-variant)]">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className="w-8 h-8 rounded-[12px] flex items-center justify-center text-white shadow-xs"
+                    style={{ backgroundColor: 'var(--accent-primary)' }}
+                  >
+                    <Play size={13} className="fill-white ml-0.5" />
                   </div>
-                  <h3 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
+                  <h3 className="font-display text-base font-extrabold text-[var(--m3-on-surface)] tracking-tight">
                     Shorts
                   </h3>
                 </div>
-                <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-semibold">
-                  Vertical Format
+                <span className="text-xs text-[var(--m3-on-surface-variant)] font-medium">
+                  Vertical clips
                 </span>
               </div>
 
@@ -810,7 +878,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                   <div
                     key={`shorts-${item.id}-${idx}`}
                     onClick={() => handlePlayTrack(item)}
-                    className="relative w-36 sm:w-44 aspect-[9/16] rounded-[20px] overflow-hidden bg-zinc-900 border-[1.5px] border-[var(--m3-outline-variant)] shrink-0 cursor-pointer group shadow-sm active:scale-95 transition-all"
+                    className="relative w-36 sm:w-44 aspect-[9/16] rounded-[24px] overflow-hidden bg-[var(--m3-surface-container-highest)] border border-[var(--m3-outline-variant)] shrink-0 cursor-pointer group m3-elevation-1 active:scale-95 transition-all"
                   >
                     <img
                       src={getOptimizedThumbnail(item.id, isLowNetworkActive)}
@@ -819,16 +887,13 @@ export const SearchView: React.FC<SearchViewProps> = ({
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       loading="lazy"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent flex flex-col justify-end p-2.5">
-                      <h4 className="text-xs font-semibold text-white line-clamp-2 leading-snug">
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent flex flex-col justify-end p-3">
+                      <h4 className="text-xs font-bold text-white line-clamp-2 leading-snug">
                         {item.title}
                       </h4>
-                      <div className="flex items-center justify-between mt-1.5 text-[10px] text-zinc-300 tabular-nums">
-                        <span className="truncate">{item.views || '1.4M views'}</span>
-                        <span className="bg-rose-600 text-white font-bold px-1.5 py-0.5 rounded text-[8px] tracking-wider">
-                          SHORTS
-                        </span>
-                      </div>
+                      <p className="mt-1.5 text-[11px] text-white/80 font-medium tabular-nums truncate">
+                        {item.views || '1.4M views'} · Short
+                      </p>
                     </div>
                   </div>
                 ))}
@@ -837,43 +902,45 @@ export const SearchView: React.FC<SearchViewProps> = ({
           )}
 
           {/* SECTION 3: SEARCH RESULTS SECTION */}
-          <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--m3-outline-variant)]">
+          <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4">
+            <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-[var(--m3-outline-variant)]">
               <div className="space-y-0.5 min-w-0">
-                <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-                  <Music2 size={16} className="text-rose-500 shrink-0" />
-                  <span>Search Results</span>
-                  <span className="text-xs font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--m3-on-surface)] flex items-center gap-2 flex-wrap tracking-tight">
+                  <Music2 size={17} className="text-[var(--m3-primary)] shrink-0" />
+                  <span>Search results</span>
+                  <span className="text-xs font-bold text-[var(--m3-primary)] tabular-nums">
                     · {displayedSearchResults.length}
                   </span>
                 </h2>
-                <p className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium truncate">
-                  Results for <span className="font-bold text-slate-900 dark:text-white">"{query}"</span>
+                <p className="text-xs text-[var(--m3-on-surface-variant)] font-medium truncate">
+                  Showing matches for <span className="font-bold text-[var(--m3-on-surface)]">"{query}"</span>
                 </p>
               </div>
 
-              <div className="m3-sub-card p-1 rounded-[14px] flex items-center gap-0.5 shrink-0">
+              <div className="m3-segmented-group shrink-0">
                 <button
                   type="button"
                   onClick={() => handleToggleViewMode('grid')}
-                  className={`w-9 h-9 rounded-[10px] flex items-center justify-center transition-colors cursor-pointer ${
+                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                     viewMode === 'grid'
-                      ? 'bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300'
-                      : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                      : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'
                   }`}
                   title="Grid View"
+                  aria-label="Grid View"
                 >
                   <LayoutGrid size={15} />
                 </button>
                 <button
                   type="button"
                   onClick={() => handleToggleViewMode('list')}
-                  className={`w-9 h-9 rounded-[10px] flex items-center justify-center transition-colors cursor-pointer ${
+                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                     viewMode === 'list'
-                      ? 'bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300'
-                      : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                      : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'
                   }`}
                   title="List View"
+                  aria-label="List View"
                 >
                   <List size={15} />
                 </button>
@@ -885,12 +952,12 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
                   <div
                     key={`skeleton-${i}`}
-                    className="m3-sub-card animate-pulse rounded-[20px] h-52 p-3 flex flex-col justify-between"
+                    className="m3-sub-card animate-pulse rounded-[24px] h-56 p-3 flex flex-col justify-between"
                   >
-                    <div className="w-full h-28 bg-slate-200 dark:bg-zinc-800 rounded-[14px] mb-2" />
-                    <div className="space-y-1.5 flex-1">
-                      <div className="w-3/4 h-3.5 bg-slate-200 dark:bg-zinc-800 rounded-md" />
-                      <div className="w-1/2 h-3 bg-slate-200 dark:bg-zinc-800 rounded-md" />
+                    <div className="w-full h-32 bg-[var(--m3-surface-container-highest)] rounded-[16px] mb-2.5" />
+                    <div className="space-y-2 flex-1">
+                      <div className="w-3/4 h-3.5 bg-[var(--m3-surface-container-highest)] rounded-full" />
+                      <div className="w-1/2 h-3 bg-[var(--m3-surface-container-highest)] rounded-full" />
                     </div>
                   </div>
                 ))}
@@ -921,30 +988,25 @@ export const SearchView: React.FC<SearchViewProps> = ({
                   ))}
                 </div>
 
-                {/* Load More Results Button */}
+                {/* Expressive M3 Filled Load More Button */}
                 <div className="flex flex-col items-center justify-center pt-2 pb-2">
                   <button
                     type="button"
                     onClick={handleLoadMore}
                     disabled={loadingMore}
-                    className="min-h-[44px] px-6 py-2.5 text-white text-xs font-black rounded-full shadow-lg border border-white/20 flex items-center gap-2 m3-expressive-bounce disabled:opacity-60 cursor-pointer"
-                    style={{
-                      background:
-                        'linear-gradient(to right, var(--accent-primary), var(--accent-secondary))',
-                      boxShadow: '0 4px 20px var(--accent-glow)'
-                    }}
+                    className="m3-filled-btn min-h-[46px] px-7 py-2.5 text-xs flex items-center gap-2.5 disabled:opacity-60 cursor-pointer"
                   >
                     {loadingMore ? (
                       <>
                         <Loader2 size={16} className="animate-spin text-white" />
-                        <span>Loading More Results...</span>
+                        <span>Loading more results...</span>
                       </>
                     ) : (
                       <>
-                        <Sparkles size={15} className="text-yellow-200" />
-                        <span>Load More Search Results</span>
-                        <span className="bg-black/25 px-2 py-0.5 rounded-full text-[10px] font-mono tabular-nums">
-                          Page {currentPage}
+                        <Sparkles size={15} />
+                        <span>Load more results</span>
+                        <span className="font-mono text-[11px] opacity-85 tabular-nums">
+                          · Page {currentPage}
                         </span>
                       </>
                     )}
@@ -953,19 +1015,19 @@ export const SearchView: React.FC<SearchViewProps> = ({
               </div>
             ) : (
               <div className="space-y-5">
-                <div className="m3-sub-card py-7 text-center text-slate-600 dark:text-zinc-400 text-xs font-medium rounded-[20px] p-6">
-                  No direct live stream matches found for "{query}". Explore curated YouTube search tracks below:
+                <div className="m3-sub-card py-8 text-center text-[var(--m3-on-surface-variant)] text-xs font-medium rounded-[24px] p-6">
+                  No direct live stream matches found for "{query}". Explore curated picks below instead.
                 </div>
 
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between px-1">
                     <div className="flex items-center gap-2">
-                      <Sparkles size={15} className="text-rose-500" />
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                        Popular Search Recommendations
+                      <Sparkles size={16} className="text-[var(--m3-primary)]" />
+                      <h3 className="font-display text-sm sm:text-base font-extrabold text-[var(--m3-on-surface)]">
+                        Popular recommendations
                       </h3>
                     </div>
-                    <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400 tabular-nums">
+                    <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)] tabular-nums">
                       {YOUTUBE_SEARCH_DATA.slice(0, 8).length} tracks
                     </span>
                   </div>
@@ -1046,7 +1108,6 @@ export const SearchView: React.FC<SearchViewProps> = ({
           onShowToast('Filters reset to default', 'info');
         }}
       />
-
     </div>
   );
 };

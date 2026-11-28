@@ -16,11 +16,14 @@ import { YouTubeMetadataModal } from './components/YouTubeMetadataModal';
 import { YouTubeMobileConnectModal } from './components/YouTubeMobileConnectModal';
 import { Toast } from './components/Toast';
 import { SubscriptionsView } from './views/SubscriptionsView';
-import { TvView } from './views/TvView';
+import { GeoTvHubView } from './views/GeoTvHubView';
 import { SearchView } from './views/SearchView';
 import { LibraryView } from './views/LibraryView';
 import { SettingsView } from './views/SettingsView';
 import { DownloadsView } from './views/DownloadsView';
+import { useGeoTvState } from './geotv/useGeoTvState';
+import { MiniPlayerPiP } from './geotv/components/MiniPlayerPiP';
+import { LockScreen } from './geotv/components/LockScreen';
 import { SplashScreen } from './components/SplashScreen';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
 import { InAppWebViewModal } from './components/InAppWebViewModal';
@@ -40,7 +43,7 @@ import { extractYouTubeId, isTrackLiked } from './utils/youtube';
 import { getChannelAvatar } from './utils/channelLogos';
 import { Play, Tv, Maximize2 } from 'lucide-react';
 
-const TAB_ORDER: TabType[] = ['subscriptions', 'tv', 'search', 'library', 'settings', 'downloads'];
+const TAB_ORDER: TabType[] = ['subscriptions', 'tv', 'search', 'library', 'downloads'];
 
 export default function App() {
   const [showSplash, setShowSplash] = useState<boolean>(true);
@@ -64,7 +67,8 @@ export default function App() {
   const [activeTab, setActiveTabState] = useState<TabType>(() => {
     try {
       const saved = localStorage.getItem('aura_ai_last_active_tab');
-      if (saved && ['subscriptions', 'tv', 'search', 'library', 'settings', 'downloads'].includes(saved)) {
+      if (saved === 'settings') return 'library';
+      if (saved && ['subscriptions', 'tv', 'search', 'library', 'downloads'].includes(saved)) {
         return saved as TabType;
       }
       return 'subscriptions';
@@ -98,26 +102,31 @@ export default function App() {
   activeTabRef.current = activeTab;
 
   const handleTabChange = useCallback((newTab: TabType, pushToHistory: boolean = true) => {
+    const targetTab: TabType = newTab === 'settings' ? 'library' : newTab;
     setActiveTabState((currentTab) => {
-      if (currentTab === newTab) return currentTab;
+      if (currentTab === targetTab) return currentTab;
       const currentIndex = TAB_ORDER.indexOf(currentTab);
-      const newIndex = TAB_ORDER.indexOf(newTab);
+      const newIndex = TAB_ORDER.indexOf(targetTab);
       setTabDirection(newIndex >= currentIndex ? 1 : -1);
 
       if (pushToHistory) {
-        tabHistoryRef.current.push(newTab);
+        tabHistoryRef.current.push(targetTab);
         if (typeof window !== 'undefined') {
-          window.history.pushState({ auraType: 'tab', tab: newTab }, '');
+          window.history.pushState({ auraType: 'tab', tab: targetTab }, '');
         }
       }
-      return newTab;
+      return targetTab;
     });
   }, []);
 
-  // Save activeTab to localStorage & migrate legacy home/shorts
+  // Save activeTab to localStorage & migrate legacy home/shorts/settings
   useEffect(() => {
     if (activeTab === 'home' || activeTab === 'shorts') {
       setActiveTabState('subscriptions');
+      return;
+    }
+    if (activeTab === 'settings') {
+      setActiveTabState('library');
       return;
     }
     localStorage.setItem('aura_ai_last_active_tab', activeTab);
@@ -129,6 +138,12 @@ export default function App() {
   const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
     setToast({ message, type });
   }, []);
+
+  // Unified GeoTv Ultra Controller (Indian Live TV, 7-Day EPG, PiP, 4-Digit PIN Lock)
+  const geotv = useGeoTvState(
+    showToast,
+    useCallback(() => handleTabChange('tv'), [handleTabChange])
+  );
   const [downloadedTracks, setDownloadedTracks] = useState<DownloadedTrack[]>(() => {
     try {
       const saved = localStorage.getItem('aura_ai_downloads');
@@ -1887,21 +1902,20 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f5f6fa] dark:bg-[#070810] text-slate-900 dark:text-slate-100 font-sans transition-colors selection:bg-rose-500 selection:text-white relative overflow-x-hidden flex flex-col items-center justify-start w-full">
+    <div className="min-h-screen bg-[var(--m3-surface)] text-[var(--m3-on-surface)] font-sans transition-colors selection:bg-[var(--accent-primary)] selection:text-white relative overflow-x-hidden flex flex-col items-center justify-start w-full">
       <AnimatePresence>
         {showSplash && <SplashScreen onComplete={handleCompleteSplash} />}
       </AnimatePresence>
-      
-      {/* ========================================================================= */}
-      {/* iOS Style Full Liquid Glass Fluid Aurora Ambient Canvas (Light & Dark)     */}
-      {/* ========================================================================= */}
+
+      {/* Material Design 3 Expressive — Subtle Dynamic Tonal Top Wash */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0 select-none">
-        {/* Fluid morphing liquid mesh blobs with organic squircle curvature */}
-        <div className="absolute -top-[15%] -left-[10%] w-[55vw] h-[55vw] max-w-[650px] max-h-[650px] rounded-[42%_58%_70%_30%/45%_45%_55%_55%] bg-gradient-to-br from-rose-400/25 via-pink-400/20 to-amber-300/20 dark:from-rose-600/18 dark:via-purple-700/15 dark:to-transparent blur-[80px] animate-aurora-1" />
-        <div className="absolute -top-[10%] -right-[10%] w-[50vw] h-[50vw] max-w-[600px] max-h-[600px] rounded-[55%_45%_35%_65%/60%_40%_60%_40%] bg-gradient-to-bl from-indigo-400/25 via-sky-400/20 to-teal-300/15 dark:from-indigo-600/20 dark:via-blue-700/18 dark:to-transparent blur-[85px] animate-aurora-2" />
-        <div className="absolute top-[45%] left-[25%] w-[45vw] h-[45vw] max-w-[500px] max-h-[500px] rounded-[60%_40%_48%_52%/40%_60%_40%_60%] bg-gradient-to-tr from-amber-300/15 via-rose-300/15 to-violet-400/20 dark:from-purple-900/22 dark:via-rose-900/18 dark:to-transparent blur-[90px] animate-aurora-3" />
-        {/* Specular fluid light sheen */}
-        <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-slate-200/20 dark:from-white/[0.02] dark:via-transparent dark:to-black/40 pointer-events-none" />
+        <div
+          className="absolute -top-32 left-1/2 -translate-x-1/2 w-[90vw] max-w-[1100px] h-[360px] rounded-full blur-[110px] opacity-40 dark:opacity-25"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, var(--accent-orb-1) 0%, var(--accent-orb-2) 45%, transparent 75%)'
+          }}
+        />
       </div>
 
 
@@ -1962,14 +1976,8 @@ export default function App() {
         />
       )}
 
-      {/* Primary Main Content Area */}
-      <main
-        className={`mx-auto pb-28 sm:pb-32 w-full flex flex-col items-center justify-start self-center overflow-x-hidden max-w-full min-h-screen ${
-          ['subscriptions', 'search', 'library', 'settings'].includes(activeTab)
-            ? 'px-0 pt-0'
-            : 'px-0 sm:px-4 lg:px-6 pt-2 sm:pt-3'
-        }`}
-      >
+      {/* Primary Main Content Area — Full Edge-to-Edge Material 3 Expressive Canvas */}
+      <main className="relative z-10 mx-auto pb-28 sm:pb-32 w-full flex flex-col items-center justify-start self-center overflow-x-hidden max-w-full min-h-screen px-0 pt-0">
         <AnimatePresence mode="wait" initial={false} custom={tabDirection}>
           <motion.div
             key={activeTab}
@@ -2016,13 +2024,20 @@ export default function App() {
                 onOpenChannelDetails={(ch) => setSelectedChannelForDetails(ch)}
                 youtubeApiKey={youtubeApiKey}
                 onShowToast={showToast}
+                geotvChannels={geotv.channels}
+                onSelectLiveChannel={(ch) => geotv.tuneToChannel(ch, true)}
               />
             )}
 
-
-
             {activeTab === 'tv' && (
-              <TvView showToast={showToast} />
+              <GeoTvHubView
+                geotv={geotv}
+                showToast={showToast}
+                onEnterMiniPlayer={() => {
+                  geotv.setMiniPlayerInitialMode('pip');
+                  handleTabChange('subscriptions');
+                }}
+              />
             )}
 
             {activeTab === 'library' && (
@@ -2053,7 +2068,6 @@ export default function App() {
                 onToggleDataSaverMode={handleToggleDataSaverMode}
                 videoQuality={videoQuality}
                 onChangeVideoQuality={handleSetVideoQuality}
-                onOpenSettings={() => handleTabChange('settings')}
                 onOpenDownloads={() => handleTabChange('downloads')}
                 onOpenShareModal={() => setIsShareModalOpen(true)}
                 downloadedTracks={downloadedTracks}
@@ -2061,6 +2075,49 @@ export default function App() {
                 onClearAllDownloads={() => setDownloadedTracks([])}
                 onSyncYouTubeHistory={handleSyncYouTubeHistory}
                 isYouTubeSyncing={isYouTubeSyncing}
+                settingsContent={
+                  <SettingsView
+                    embedded={true}
+                    darkMode={darkMode}
+                    setDarkMode={setDarkMode}
+                    accentThemeId={accentThemeId}
+                    setAccentThemeId={setAccentThemeId}
+                    customAccentHex={customAccentHex}
+                    setCustomAccentHex={setCustomAccentHex}
+                    youtubeApiKey={youtubeApiKey}
+                    setYoutubeApiKey={setYoutubeApiKey}
+                    audioQuality={audioQuality}
+                    setAudioQuality={setAudioQuality}
+                    videoQuality={videoQuality}
+                    setVideoQuality={handleSetVideoQuality}
+                    autoPlayOnSelect={autoPlayOnSelect}
+                    setAutoPlayOnSelect={handleSetAutoPlayOnSelect}
+                    onShowToast={showToast}
+                    user={user}
+                    onOpenAuthModal={() => setIsAuthModalOpen(true)}
+                    onOpenShareModal={() => setIsShareModalOpen(true)}
+                    onOpenWebView={handleOpenWebView}
+                    onOpenAndroidModal={handleOpenAndroidModal}
+                    onSyncGoogleAccount={handleSyncGoogleAccount}
+                    onSyncYouTubeAll={handleSyncYouTubeAll}
+                    onSyncYouTubeSubscriptions={handleSyncYouTubeSubscriptions}
+                    onSyncYouTubeLiked={handleSyncYouTubeLiked}
+                    onSyncYouTubePlaylists={handleSyncYouTubePlaylists}
+                    onSyncYouTubeHistory={handleSyncYouTubeHistory}
+                    onOpenMobileConnectModal={() => setIsMobileConnectModalOpen(true)}
+                    isYouTubeSyncing={isYouTubeSyncing}
+                    youtubeChannelProfile={youtubeChannelProfile}
+                    favoritesCount={favorites.length}
+                    subscriptionsCount={subscriptions.length}
+                    playlistsCount={playlists.length}
+                    historyCount={history.length}
+                    playerEngine={playerEngine}
+                    onChangePlayerEngine={handleChangePlayerEngine}
+                    isDataSaverMode={isDataSaverMode}
+                    onToggleDataSaverMode={handleToggleDataSaverMode}
+                    geotv={geotv}
+                  />
+                }
               />
             )}
 
@@ -2073,48 +2130,6 @@ export default function App() {
                 onRemoveDownload={(trackId) => setDownloadedTracks(prev => prev.filter(t => t.id !== trackId))}
                 onClearAllDownloads={() => setDownloadedTracks([])}
                 isOnline={isOnline}
-              />
-            )}
-
-            {activeTab === 'settings' && (
-              <SettingsView
-                darkMode={darkMode}
-                setDarkMode={setDarkMode}
-                accentThemeId={accentThemeId}
-                setAccentThemeId={setAccentThemeId}
-                customAccentHex={customAccentHex}
-                setCustomAccentHex={setCustomAccentHex}
-                youtubeApiKey={youtubeApiKey}
-                setYoutubeApiKey={setYoutubeApiKey}
-                audioQuality={audioQuality}
-                setAudioQuality={setAudioQuality}
-                videoQuality={videoQuality}
-                setVideoQuality={handleSetVideoQuality}
-                autoPlayOnSelect={autoPlayOnSelect}
-                setAutoPlayOnSelect={handleSetAutoPlayOnSelect}
-                onShowToast={showToast}
-                user={user}
-                onOpenAuthModal={() => setIsAuthModalOpen(true)}
-                onOpenShareModal={() => setIsShareModalOpen(true)}
-                onOpenWebView={handleOpenWebView}
-                onOpenAndroidModal={handleOpenAndroidModal}
-                onSyncGoogleAccount={handleSyncGoogleAccount}
-                onSyncYouTubeAll={handleSyncYouTubeAll}
-                onSyncYouTubeSubscriptions={handleSyncYouTubeSubscriptions}
-                onSyncYouTubeLiked={handleSyncYouTubeLiked}
-                onSyncYouTubePlaylists={handleSyncYouTubePlaylists}
-                onSyncYouTubeHistory={handleSyncYouTubeHistory}
-                onOpenMobileConnectModal={() => setIsMobileConnectModalOpen(true)}
-                isYouTubeSyncing={isYouTubeSyncing}
-                youtubeChannelProfile={youtubeChannelProfile}
-                favoritesCount={favorites.length}
-                subscriptionsCount={subscriptions.length}
-                playlistsCount={playlists.length}
-                historyCount={history.length}
-                playerEngine={playerEngine}
-                onChangePlayerEngine={handleChangePlayerEngine}
-                isDataSaverMode={isDataSaverMode}
-                onToggleDataSaverMode={handleToggleDataSaverMode}
               />
             )}
           </motion.div>
@@ -2376,7 +2391,7 @@ export default function App() {
         onToggleMute={handleToggleMute}
       />
 
-      {/* Floating Restore Mini Player Button when dismissed: Show last played video in mini player anytime (Hidden in Live TV screen) */}
+      {/* M3 Expressive Floating Extended FAB to Restore Mini Player */}
       {!isFullVideoPlayerOpen && isMiniPlayerDismissed && (currentTrack || lastPlayedVideo) && activeTab !== 'tv' && (
         <button
           type="button"
@@ -2387,34 +2402,29 @@ export default function App() {
               setCurrentTrack(lastPlayedVideo);
             }
           }}
-          style={{ bottom: 'calc(var(--bottom-dock-offset, 64px) + 2px)' }}
-          className="fixed right-3 sm:right-4 z-40 px-3 py-2 rounded-xl bg-zinc-900/95 hover:bg-zinc-800 text-white border border-red-500/40 shadow-2xl backdrop-blur-md flex items-center gap-2.5 group transition-all duration-150 active:scale-95 cursor-pointer ring-1 ring-black/40"
-          title={`Show last played video in mini player: ${(currentTrack || lastPlayedVideo)?.title}`}
+          style={{ bottom: 'calc(var(--bottom-dock-offset, 66px) + 6px)' }}
+          className="fixed right-3.5 sm:right-5 z-40 pl-2 pr-3.5 py-2 rounded-[20px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--m3-outline-variant)] m3-elevation-3 flex items-center gap-2.5 group m3-expressive-bounce cursor-pointer"
+          title={`Resume ${(currentTrack || lastPlayedVideo)?.title}`}
         >
-          <div className="relative w-8 h-8 rounded-lg overflow-hidden bg-black shrink-0 border border-white/20">
+          <div className="relative w-9 h-9 rounded-[14px] overflow-hidden bg-black shrink-0 border border-black/15">
             <img
               src={(currentTrack || lastPlayedVideo)?.thumbnail || `https://i.ytimg.com/vi/${extractYouTubeId((currentTrack || lastPlayedVideo)?.id || '')}/hqdefault.jpg`}
               alt="Last played thumbnail"
+              referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=120&auto=format&fit=crop';
-              }}
             />
-            <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-              <Play size={10} className="fill-white text-white" />
+            <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
+              <Play size={12} className="fill-white text-white ml-0.5" />
             </div>
           </div>
-          <div className="text-left max-w-[130px] sm:max-w-[180px] min-w-0">
-            <span className="text-[9px] font-black text-amber-400 block uppercase tracking-wider leading-none mb-0.5">
-              Last Played Video
+          <div className="text-left max-w-[140px] sm:max-w-[190px] min-w-0">
+            <span className="text-[10px] font-bold opacity-75 block leading-none mb-0.5">
+              Resume playback
             </span>
-            <span className="text-[11px] font-bold text-white truncate block leading-tight">
+            <span className="text-xs font-bold truncate block leading-tight">
               {(currentTrack || lastPlayedVideo)?.title}
             </span>
           </div>
-          <span className="text-[10px] font-bold text-red-400 group-hover:text-red-300 transition-colors shrink-0">
-            Mini Player ↗
-          </span>
         </button>
       )}
 
@@ -2489,6 +2499,59 @@ export default function App() {
           userName={user?.displayName || mobileAuthUser?.displayName || mobileAuthUser?.phoneNumber || 'Bikash Jana'}
           isAutoplayUpNext={isAutoplayUpNext}
           onToggleAutoplayUpNext={handleToggleAutoplayUpNext}
+        />
+      )}
+
+      {/* Global GeoTv Ultra Floating Picture-in-Picture Live TV Player */}
+      {geotv.playback && !(activeTab === 'tv' && geotv.hubMode === 'livetv') && (
+        <MiniPlayerPiP
+          channel={geotv.currentChannel}
+          program={geotv.currentProgram}
+          isLive={geotv.playback.isLive}
+          isPlaying={geotv.playback.isPlaying}
+          isMuted={geotv.playback.isMuted}
+          force144pLock={geotv.prefs.force144pLock}
+          selectedQuality={geotv.prefs.selectedQuality}
+          streamMode={geotv.prefs.streamMode}
+          audioLanguage={geotv.prefs.audioLanguage}
+          lowEndMode={geotv.prefs.lowEndMode}
+          customStreamUrl={geotv.playback.customUrl}
+          initialMode={geotv.miniPlayerInitialMode}
+          onTogglePlay={() =>
+            geotv.setPlayback((prev) =>
+              prev ? { ...prev, isPlaying: !prev.isPlaying } : prev
+            )
+          }
+          onToggleMute={() =>
+            geotv.setPlayback((prev) =>
+              prev ? { ...prev, isMuted: !prev.isMuted } : prev
+            )
+          }
+          onExpandToLiveTV={() => {
+            geotv.setHubMode('livetv');
+            handleTabChange('tv');
+            window.scrollTo({ top: 0, behavior: 'auto' });
+          }}
+          onClose={() => geotv.setPlayback(null)}
+        />
+      )}
+
+      {/* Global GeoTv Ultra 4-Digit PIN App Lock Screen */}
+      {geotv.lockOverlayMode && (
+        <LockScreen
+          mode={geotv.lockOverlayMode}
+          config={geotv.screenLockConfig}
+          onUnlocked={() => geotv.setLockOverlayMode(null)}
+          onConfigUpdated={(nextCfg, msg) => {
+            geotv.setScreenLockConfig(nextCfg);
+            geotv.setLockOverlayMode(null);
+            if (msg) showToast(msg, 'success');
+          }}
+          onCancel={
+            geotv.lockOverlayMode === 'unlock'
+              ? undefined
+              : () => geotv.setLockOverlayMode(null)
+          }
         />
       )}
 

@@ -14,10 +14,14 @@ export const Toast: React.FC<ToastProps> = ({ message, type = 'success', onClose
   }, [onClose]);
 
   return (
-    <div className="fixed top-5 left-1/2 transform -translate-x-1/2 z-[100] flex items-center gap-2.5 px-5 py-3 bg-gray-900/95 dark:bg-white/95 text-white dark:text-gray-900 rounded-full shadow-2xl backdrop-blur-md border border-white/10 dark:border-black/10 text-sm font-medium transition-all animate-bounce-short">
-      {type === 'success' && <CheckCircle2 size={18} className="text-emerald-400 dark:text-emerald-600 shrink-0" />}
-      {type === 'error' && <AlertCircle size={18} className="text-rose-400 dark:text-rose-600 shrink-0" />}
-      {type === 'info' && <Info size={18} className="text-sky-400 dark:text-sky-600 shrink-0" />}
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-2.5 px-4 py-3 bg-[var(--m3-inverse-surface)] text-[var(--m3-inverse-on-surface)] rounded-[18px] m3-elevation-3 border border-[var(--m3-outline-variant)] text-xs sm:text-sm font-semibold animate-slide-up max-w-[92vw]"
+    >
+      {type === 'success' && <CheckCircle2 size={17} className="text-emerald-400 dark:text-emerald-600 shrink-0" />}
+      {type === 'error' && <AlertCircle size={17} className="text-rose-400 dark:text-rose-600 shrink-0" />}
+      {type === 'info' && <Info size={17} className="text-sky-400 dark:text-sky-600 shrink-0" />}
       <span className="truncate max-w-xs sm:max-w-md">{message}</span>
     </div>
   );

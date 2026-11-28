@@ -16,7 +16,6 @@ import {
   CheckCircle2,
   X,
   Volume2,
-  Radio,
   ArrowUpDown
 } from 'lucide-react';
 import { Track, SubscribedChannel } from '../types';
@@ -47,7 +46,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   onPlay,
   onDownload,
   currentTrackId,
-  favorites,
   onToggleFavorite,
   onOpenAddToPlaylist,
   onOpenMetadata,
@@ -67,11 +65,9 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   const [internalSyncing, setInternalSyncing] = useState<boolean>(false);
   const [activeMenuTrackId, setActiveMenuTrackId] = useState<string | null>(null);
 
-  // In-memory channel stream cache for instant 0ms switching transitions
   const channelCacheRef = useRef<Map<string, Track[]>>(new Map());
   const avatarScrollRef = useRef<HTMLDivElement>(null);
 
-  // Close active kebab menu when clicking outside
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
       if (activeMenuTrackId && !(e.target as Element)?.closest?.('.sub-kebab-menu-container')) {
@@ -82,11 +78,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
     return () => document.removeEventListener('click', handleOutsideClick);
   }, [activeMenuTrackId]);
 
-  const [unreadChannels] = useState<Set<string>>(() => {
-    return new Set(['Crazy XYZ', 'Star Jalsha', 'Trakin Tech', 'Dangal TV', 'Sony Music India']);
-  });
-
-  // Fetch channel specific streams with instant cache lookup
   const fetchChannelStreams = async (
     channelName?: string | null,
     filterOverride?: 'recent' | 'popular',
@@ -154,8 +145,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
       } else {
         setChannelTracks(DEFAULT_TRACKS);
       }
-    } catch (e) {
-      console.warn('Real-time channel videos fetch fallback:', e);
+    } catch {
       if (channelName) {
         const fallback = DEFAULT_TRACKS.filter((t) =>
           (t.channel || '').toLowerCase().includes(channelName.toLowerCase())
@@ -189,8 +179,10 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
 
   const scrollAvatarTray = (dir: 'left' | 'right') => {
     if (avatarScrollRef.current) {
-      const scrollAmt = dir === 'left' ? -260 : 260;
-      avatarScrollRef.current.scrollBy({ left: scrollAmt, behavior: 'smooth' });
+      avatarScrollRef.current.scrollBy({
+        left: dir === 'left' ? -280 : 280,
+        behavior: 'smooth'
+      });
     }
   };
 
@@ -217,29 +209,20 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   }, [selectedChannelFilter, subscriptions]);
 
   return (
-    <div className="space-y-2.5 animate-fade-in pb-44 sm:pb-48 w-full px-0 select-none text-slate-900 dark:text-zinc-100">
+    <div className="space-y-3 animate-fade-in pb-44 sm:pb-48 w-full px-0 select-none text-[var(--m3-on-surface)]">
       {/* ========================================================================= */}
-      {/* SECTION 1: MATERIAL 3 EXPRESSIVE HEADER & CHANNEL SHELF                   */}
+      {/* SECTION 1: MATERIAL 3 EXPRESSIVE HEADER & SQUIRCLE CHANNEL SHELF          */}
       {/* ========================================================================= */}
-      <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4">
-        {/* Header bar */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-[18px] bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300 border border-rose-500/20 flex items-center justify-center shrink-0">
-              <Tv size={20} />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 dark:text-white truncate">
-                Subscriptions
-              </h1>
-              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-zinc-400">
-                <span className="tabular-nums font-semibold text-slate-700 dark:text-zinc-300">
-                  {subscriptions.length} channels
-                </span>
-                <span>·</span>
-                <Radio size={12} className="text-emerald-500 shrink-0" />
-                <span className="truncate">Live Channel Feed</span>
-              </div>
+      <section className="m3-edge-section border-t-0 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--m3-on-surface)] leading-tight">
+              Subscriptions
+            </h1>
+            <div className="flex items-center gap-2 text-xs font-medium text-[var(--m3-on-surface-variant)] tabular-nums">
+              <span>{subscriptions.length} channels</span>
+              <span aria-hidden="true">·</span>
+              <span>{filteredTracks.length} uploads ready</span>
             </div>
           </div>
 
@@ -253,22 +236,22 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                     await onSyncYouTubeSubscriptions();
                   }
                   await fetchChannelStreams(selectedChannelFilter, feedSort, false);
-                  onShowToast('Refreshed real-time channel videos', 'success');
+                  onShowToast('Refreshed channel feed', 'success');
                 } catch {
                   onShowToast('Refreshed feed', 'info');
                 } finally {
-                  setTimeout(() => setInternalSyncing(false), 600);
+                  setTimeout(() => setInternalSyncing(false), 500);
                 }
               }}
               disabled={internalSyncing || isSyncingSubscriptions}
-              className="min-w-[44px] min-h-[44px] rounded-[16px] m3-sub-card m3-expressive-bounce flex items-center justify-center text-slate-700 dark:text-zinc-200 hover:text-rose-600 dark:hover:text-rose-400 disabled:opacity-50 cursor-pointer"
-              title="Refresh Real-time Channel Feed"
+              className="w-11 h-11 rounded-[16px] m3-sub-card m3-expressive-bounce flex items-center justify-center text-[var(--m3-on-surface)] disabled:opacity-50 cursor-pointer"
+              title="Refresh Feed"
             >
               <RefreshCw
-                size={16}
+                size={17}
                 className={
                   internalSyncing || isSyncingSubscriptions
-                    ? 'animate-spin text-rose-500'
+                    ? 'animate-spin text-[var(--m3-primary)]'
                     : ''
                 }
               />
@@ -277,7 +260,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
             <button
               type="button"
               onClick={onOpenSubscriptionsModal}
-              className="min-h-[44px] px-4 rounded-full bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-rose-500/25 text-xs font-bold flex items-center gap-1.5 m3-expressive-bounce cursor-pointer whitespace-nowrap shrink-0"
+              className="h-11 px-4.5 m3-tonal-btn text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>Manage</span>
               <ChevronRight size={15} />
@@ -285,12 +268,12 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
           </div>
         </div>
 
-        {/* Inset Bordered Channel Story Carousel Tray */}
-        <div className="m3-sub-card rounded-[22px] p-2.5 sm:p-3 relative group/carousel">
+        {/* Expressive Squircle Channel Rail */}
+        <div className="relative group/carousel">
           <button
             type="button"
             onClick={() => scrollAvatarTray('left')}
-            className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/95 dark:bg-zinc-900/95 shadow-md border border-[var(--m3-outline)] text-slate-700 dark:text-zinc-200 items-center justify-center opacity-0 group-hover/carousel:opacity-100 transition-opacity hover:scale-105 cursor-pointer"
+            className="hidden sm:flex absolute left-0 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-[var(--m3-surface-container-highest)] border border-[var(--m3-outline-variant)] text-[var(--m3-on-surface)] items-center justify-center opacity-0 group-hover/carousel:opacity-100 transition-opacity cursor-pointer m3-elevation-1"
             title="Scroll left"
           >
             <ChevronLeft size={16} />
@@ -298,61 +281,57 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
 
           <div
             ref={avatarScrollRef}
-            className="flex items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar scroll-smooth py-0.5 px-1"
+            className="flex items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar scroll-smooth py-1"
           >
-            {/* ALL Channels Circle */}
+            {/* ALL Channels Squircle */}
             <button
               type="button"
               onClick={() => handleSelectChannel(null)}
-              className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer m3-expressive-bounce"
-              title="Show uploads from all subscribed channels"
+              className="flex flex-col items-center gap-2 shrink-0 group cursor-pointer m3-expressive-bounce"
+              title="All subscribed channels"
             >
               <div
-                className={`w-13 h-13 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all p-0.5 ${
+                className={`w-14 h-14 sm:w-[60px] sm:h-[60px] rounded-[20px] flex flex-col items-center justify-center font-display font-extrabold transition-all border-2 ${
                   !selectedChannelFilter
-                    ? 'bg-gradient-to-tr from-rose-600 via-red-500 to-amber-500 ring-2 ring-rose-500/70 scale-105 shadow-md'
-                    : 'bg-slate-200 dark:bg-zinc-800 border border-[var(--m3-outline-variant)]'
+                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border-[var(--accent-primary)] scale-[1.03]'
+                    : 'bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface)] border-transparent hover:border-[var(--m3-outline)]'
                 }`}
               >
-                <div className="w-full h-full rounded-full bg-slate-900 dark:bg-zinc-950 text-white flex flex-col items-center justify-center font-black text-xs tracking-wider">
-                  <span>ALL</span>
-                  <span className="text-[9px] font-medium text-zinc-400 tabular-nums">
-                    {subscriptions.length}
-                  </span>
-                </div>
+                <span className="text-xs tracking-tight leading-none">All</span>
+                <span className="text-[10px] font-mono opacity-75 mt-0.5 tabular-nums">
+                  {subscriptions.length}
+                </span>
               </div>
               <span
                 className={`text-[11px] font-semibold truncate max-w-[68px] text-center ${
                   !selectedChannelFilter
-                    ? 'text-rose-600 dark:text-rose-400 font-bold'
-                    : 'text-slate-600 dark:text-zinc-400'
+                    ? 'text-[var(--m3-primary)] font-bold'
+                    : 'text-[var(--m3-on-surface-variant)]'
                 }`}
               >
                 All
               </span>
             </button>
 
-            {/* Subscribed Channels List */}
             {subscriptions.map((ch, idx) => {
               const channelKey = ch?.id || ch?.name || `ch-${idx}`;
               const isSelected =
                 selectedChannelFilter &&
                 (ch?.name || '').toLowerCase() === selectedChannelFilter.toLowerCase();
-              const hasUnread = ch?.name ? unreadChannels.has(ch.name) : false;
 
               return (
                 <button
                   type="button"
                   key={`sub-channel-avatar-${channelKey}-${idx}`}
                   onClick={() => handleSelectChannel(ch.name)}
-                  className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer relative m3-expressive-bounce"
-                  title={isSelected ? 'Tap to show all channels' : `Filter by ${ch.name}`}
+                  className="flex flex-col items-center gap-2 shrink-0 group cursor-pointer m3-expressive-bounce"
+                  title={isSelected ? 'Show all channels' : `Filter by ${ch.name}`}
                 >
                   <div
-                    className={`w-13 h-13 sm:w-14 sm:h-14 rounded-full p-0.5 transition-all relative ${
+                    className={`w-14 h-14 sm:w-[60px] sm:h-[60px] rounded-[20px] p-0.5 transition-all border-2 ${
                       isSelected
-                        ? 'bg-gradient-to-tr from-rose-600 via-red-500 to-amber-500 ring-2 ring-rose-500/70 scale-105 shadow-md'
-                        : 'bg-slate-200 dark:bg-zinc-800 border border-[var(--m3-outline-variant)] group-hover:scale-105'
+                        ? 'border-[var(--accent-primary)] bg-[var(--m3-primary-container)] scale-[1.03]'
+                        : 'border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-lowest)] group-hover:border-[var(--m3-outline)]'
                     }`}
                   >
                     <img
@@ -363,22 +342,18 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                       }
                       alt={ch.name}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover rounded-full bg-zinc-950"
+                      className="w-full h-full object-cover rounded-[16px] bg-[var(--m3-surface-container-highest)]"
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = getFallbackChannelAvatar(ch.name);
                       }}
                     />
-
-                    {hasUnread && !isSelected && (
-                      <span className="absolute bottom-0 right-0 w-3 h-3 bg-blue-500 border-2 border-white dark:border-zinc-900 rounded-full" />
-                    )}
                   </div>
 
                   <span
-                    className={`text-[11px] font-medium tracking-tight truncate max-w-[68px] text-center ${
+                    className={`text-[11px] font-medium truncate max-w-[70px] text-center ${
                       isSelected
-                        ? 'text-rose-600 dark:text-rose-400 font-bold'
-                        : 'text-slate-700 dark:text-zinc-300 group-hover:text-slate-900 dark:group-hover:text-white'
+                        ? 'text-[var(--m3-primary)] font-bold'
+                        : 'text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-on-surface)]'
                     }`}
                   >
                     {ch.name}
@@ -387,17 +362,17 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               );
             })}
 
-            {/* Add More Subscriptions Button */}
+            {/* Add Channels Squircle */}
             <button
               type="button"
               onClick={onOpenSubscriptionsModal}
-              className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer m3-expressive-bounce"
-              title="Discover & Subscribe to more channels"
+              className="flex flex-col items-center gap-2 shrink-0 group cursor-pointer m3-expressive-bounce"
+              title="Discover channels"
             >
-              <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full border-2 border-dashed border-rose-500/50 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center transition-all group-hover:scale-105">
-                <UserPlus size={18} />
+              <div className="w-14 h-14 sm:w-[60px] sm:h-[60px] rounded-[20px] border-2 border-dashed border-[var(--m3-outline)] bg-[var(--m3-surface-container)] hover:bg-[var(--m3-primary-container)]/50 text-[var(--m3-primary)] flex items-center justify-center transition-colors">
+                <UserPlus size={20} />
               </div>
-              <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 truncate max-w-[68px] text-center">
+              <span className="text-[11px] font-bold text-[var(--m3-primary)] truncate max-w-[68px] text-center">
                 Add
               </span>
             </button>
@@ -406,22 +381,22 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
           <button
             type="button"
             onClick={() => scrollAvatarTray('right')}
-            className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/95 dark:bg-zinc-900/95 shadow-md border border-[var(--m3-outline)] text-slate-700 dark:text-zinc-200 items-center justify-center opacity-0 group-hover/carousel:opacity-100 transition-opacity hover:scale-105 cursor-pointer"
+            className="hidden sm:flex absolute right-0 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-[var(--m3-surface-container-highest)] border border-[var(--m3-outline-variant)] text-[var(--m3-on-surface)] items-center justify-center opacity-0 group-hover/carousel:opacity-100 transition-opacity cursor-pointer m3-elevation-1"
             title="Scroll right"
           >
             <ChevronRight size={16} />
           </button>
         </div>
 
-        {/* Selected Channel Focus Banner */}
+        {/* Selected Channel Focus Strip */}
         {selectedChannelFilter && (
-          <div className="p-3.5 rounded-[22px] border-[1.5px] border-rose-500/35 bg-[var(--m3-primary-container)]/45 dark:bg-rose-950/30 flex items-center justify-between gap-3 animate-fade-in">
+          <div className="p-3.5 rounded-[22px] bg-[var(--m3-primary-container)]/55 border border-[var(--accent-primary)]/30 flex items-center justify-between gap-3 animate-fade-in">
             <div className="flex items-center gap-3 min-w-0">
               <img
                 src={activeSubscribedChannel?.avatar || getChannelAvatar(selectedChannelFilter)}
                 alt={selectedChannelFilter}
                 referrerPolicy="no-referrer"
-                className="w-11 h-11 rounded-full object-cover border-2 border-rose-500 shrink-0"
+                className="w-11 h-11 rounded-[16px] object-cover border border-[var(--accent-primary)]/40 shrink-0"
                 onError={(e) => {
                   (e.target as HTMLImageElement).src = getFallbackChannelAvatar(
                     selectedChannelFilter
@@ -430,14 +405,14 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-black text-slate-900 dark:text-white truncate">
+                  <span className="font-display text-sm font-bold text-[var(--m3-on-surface)] truncate">
                     {selectedChannelFilter}
                   </span>
-                  <CheckCircle2 size={14} className="text-blue-500 shrink-0" />
+                  <CheckCircle2 size={14} className="text-[var(--m3-primary)] shrink-0" />
                 </div>
-                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-zinc-300 tabular-nums">
+                <div className="flex items-center gap-1.5 text-xs text-[var(--m3-on-surface-variant)] tabular-nums">
                   <span>{activeSubscribedChannel?.subscribers || 'Subscribed'}</span>
-                  <span>·</span>
+                  <span aria-hidden="true">·</span>
                   <span>
                     {filteredTracks.length} video{filteredTracks.length !== 1 ? 's' : ''}
                   </span>
@@ -450,16 +425,16 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenChannelDetails(selectedChannelFilter)}
-                  className="min-h-[40px] px-3.5 text-xs font-bold m3-sub-card text-slate-800 dark:text-zinc-100 hover:border-rose-500/40 rounded-[14px] cursor-pointer whitespace-nowrap"
+                  className="h-10 px-3.5 text-xs font-bold m3-sub-card text-[var(--m3-on-surface)] rounded-full cursor-pointer whitespace-nowrap"
                 >
-                  Channel Page
+                  Channel
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => handleSelectChannel(null)}
-                className="min-h-[40px] px-3 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-[14px] flex items-center gap-1 m3-expressive-bounce cursor-pointer"
-                title="Clear filter and show all feeds"
+                className="h-10 px-3.5 text-xs m3-filled-btn flex items-center gap-1 cursor-pointer"
+                title="Clear filter"
               >
                 <X size={14} />
                 <span>Clear</span>
@@ -470,75 +445,62 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
       </section>
 
       {/* ========================================================================= */}
-      {/* SECTION 2: MATERIAL 3 EXPRESSIVE FEED FILTER & SORT SECTION               */}
+      {/* SECTION 2: M3 EXPRESSIVE SEARCH & CONNECTED SEGMENTED FILTER TOOLBAR      */}
       {/* ========================================================================= */}
-      <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          {/* Feed Quick Filter Input */}
+      <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* M3 Pill Search Field */}
           <div className="relative flex-1 min-w-0">
             <Search
-              size={15}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 pointer-events-none"
+              size={16}
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)] pointer-events-none"
             />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter subscribed uploads..."
-              className="w-full h-11 pl-10 pr-9 rounded-[18px] bg-[var(--m3-surface-container-lowest)] dark:bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] focus:border-rose-500 focus:outline-none text-xs sm:text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 transition-colors"
+              placeholder="Filter subscribed uploads"
+              className="w-full h-11 pl-11 pr-10 rounded-full bg-[var(--m3-surface-container-high)] border border-transparent focus:border-[var(--accent-primary)] focus:bg-[var(--m3-surface-container-lowest)] dark:focus:bg-[var(--m3-surface-container)] focus:outline-none text-sm font-medium text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-variant)] transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                title="Clear filter text"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-highest)] cursor-pointer"
+                title="Clear filter"
               >
-                <X size={14} />
+                <X size={15} />
               </button>
             )}
           </div>
 
-          {/* M3 Segmented Filter & Sort Controls */}
+          {/* Connected Segmented Controls */}
           <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-            <div className="flex items-center gap-1.5">
+            <div className="m3-segmented-group">
               <button
                 type="button"
                 onClick={() => handleSelectChannel(null)}
-                className={`min-h-[40px] px-4 rounded-[16px] text-xs font-bold transition-all cursor-pointer m3-expressive-bounce whitespace-nowrap ${
+                className={`h-9 px-4 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                   !selectedChannelFilter
-                    ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
-                    : 'm3-sub-card text-slate-700 dark:text-zinc-200'
+                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                    : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'
                 }`}
               >
                 All
               </button>
-
               <button
                 type="button"
                 onClick={onOpenSubscriptionsModal}
-                className={`min-h-[40px] px-3.5 rounded-[16px] text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 m3-expressive-bounce whitespace-nowrap ${
+                className={`h-9 px-3.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                   selectedChannelFilter
-                    ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
-                    : 'm3-sub-card text-slate-700 dark:text-zinc-200'
+                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                    : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'
                 }`}
               >
-                <Tv size={14} />
-                <span className="truncate max-w-[140px]">
-                  {selectedChannelFilter ? selectedChannelFilter : 'Channels'}
+                <Tv size={13} />
+                <span className="truncate max-w-[120px]">
+                  {selectedChannelFilter || 'Channels'}
                 </span>
-                {selectedChannelFilter && (
-                  <span
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleSelectChannel(null);
-                    }}
-                    className="p-0.5 hover:bg-white/20 rounded-full"
-                    title="Clear channel filter"
-                  >
-                    <X size={12} />
-                  </span>
-                )}
               </button>
             </div>
 
@@ -549,14 +511,14 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                 setFeedSort(nextSort);
                 fetchChannelStreams(selectedChannelFilter, nextSort);
                 onShowToast(
-                  `Sorted by: ${nextSort === 'recent' ? 'Latest Uploads' : 'Most Popular'}`,
+                  `Sorted by ${nextSort === 'recent' ? 'Latest' : 'Popular'}`,
                   'info'
                 );
               }}
-              className="min-h-[40px] px-3.5 rounded-[16px] text-xs font-bold m3-sub-card text-slate-700 dark:text-zinc-200 flex items-center gap-1.5 cursor-pointer m3-expressive-bounce whitespace-nowrap shrink-0"
+              className="h-11 px-4 rounded-full m3-sub-card text-xs font-bold text-[var(--m3-on-surface)] flex items-center gap-1.5 cursor-pointer m3-expressive-bounce whitespace-nowrap shrink-0"
               title="Toggle sort order"
             >
-              <ArrowUpDown size={14} className="text-rose-500" />
+              <ArrowUpDown size={14} className="text-[var(--m3-primary)]" />
               <span>{feedSort === 'recent' ? 'Latest' : 'Popular'}</span>
             </button>
           </div>
@@ -564,43 +526,38 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
       </section>
 
       {/* ========================================================================= */}
-      {/* SECTION 3: MATERIAL 3 EXPRESSIVE SUBSCRIPTION FEED GRID                   */}
+      {/* SECTION 3: MATERIAL 3 EXPRESSIVE VIDEO FEED GRID                          */}
       {/* ========================================================================= */}
-      <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4">
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--m3-outline-variant)]">
-          <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight truncate">
-              {selectedChannelFilter ? `${selectedChannelFilter} Uploads` : 'Latest From Subscriptions'}
-            </h2>
-            <p className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">
-              Tap any card to stream immediately
-            </p>
-          </div>
-          <span className="text-xs font-bold text-rose-600 dark:text-rose-400 tabular-nums shrink-0">
+      <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
+        <div className="flex items-baseline justify-between gap-2 pb-3 border-b border-[var(--m3-outline-variant)]">
+          <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--m3-on-surface)] tracking-tight truncate">
+            {selectedChannelFilter ? `${selectedChannelFilter} Uploads` : 'Latest Uploads'}
+          </h2>
+          <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)] tabular-nums shrink-0">
             {filteredTracks.length} videos
           </span>
         </div>
 
         {loading && channelTracks.length === 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3.5 sm:gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
               <div
                 key={`sub-skel-${i}`}
-                className="m3-sub-card p-3 rounded-[22px] space-y-3 animate-pulse"
+                className="m3-sub-card p-3 rounded-[24px] space-y-3 animate-pulse"
               >
-                <div className="w-full aspect-video bg-slate-200 dark:bg-zinc-800 rounded-[16px]" />
+                <div className="w-full aspect-video bg-[var(--m3-surface-container-highest)] rounded-[16px]" />
                 <div className="flex gap-3">
-                  <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-zinc-800 shrink-0" />
+                  <div className="w-9 h-9 rounded-[12px] bg-[var(--m3-surface-container-highest)] shrink-0" />
                   <div className="flex-1 space-y-2">
-                    <div className="h-4 bg-slate-200 dark:bg-zinc-800 rounded w-5/6" />
-                    <div className="h-3 bg-slate-200 dark:bg-zinc-800 rounded w-1/2" />
+                    <div className="h-4 bg-[var(--m3-surface-container-highest)] rounded w-5/6" />
+                    <div className="h-3 bg-[var(--m3-surface-container-highest)] rounded w-1/2" />
                   </div>
                 </div>
               </div>
             ))}
           </div>
         ) : filteredTracks.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3.5 sm:gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
             {filteredTracks.map((track, tIdx) => {
               const videoId = extractYouTubeId(track.id);
               const thumb = videoId
@@ -612,16 +569,18 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               const isMenuOpen = activeMenuTrackId === track.id;
 
               return (
-                <div
+                <article
                   key={`sub-grid-card-${track.id || tIdx}-${tIdx}`}
-                  className={`m3-sub-card p-2.5 sm:p-3 rounded-[22px] group flex flex-col space-y-2.5 select-none ${
-                    isPlaying ? 'border-rose-500/60 ring-1 ring-rose-500/30' : ''
+                  className={`m3-sub-card p-2.5 sm:p-3 rounded-[24px] group flex flex-col space-y-3 select-none ${
+                    isPlaying
+                      ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/30'
+                      : ''
                   }`}
                 >
-                  {/* 16:9 Thumbnail Card */}
+                  {/* 16:9 Media Frame */}
                   <div
                     onClick={() => onPlay(track)}
-                    className="relative w-full aspect-video rounded-[16px] overflow-hidden bg-slate-900 cursor-pointer border border-[var(--m3-outline-variant)]"
+                    className="relative w-full aspect-video rounded-[16px] overflow-hidden bg-[var(--m3-surface-container-highest)] cursor-pointer border border-[var(--m3-outline-variant)]"
                   >
                     {thumb ? (
                       <img
@@ -637,50 +596,49 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         }}
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-rose-950 to-zinc-900 text-rose-400">
+                      <div className="w-full h-full flex items-center justify-center bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)]">
                         <Tv size={28} />
                       </div>
                     )}
 
-                    {/* Play Overlay */}
+                    {/* Measured Scrim & Expressive Play Control */}
                     <div
-                      className={`absolute inset-0 bg-black/30 backdrop-blur-[2px] flex items-center justify-center transition-opacity duration-150 ${
+                      className={`absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent flex items-center justify-center transition-opacity duration-150 ${
                         isPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     >
-                      <div className="w-11 h-11 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-600/40 transform group-hover:scale-105 transition-transform">
-                        <Play size={18} className="fill-white ml-0.5" />
+                      <div
+                        className="w-12 h-12 rounded-[18px] text-white flex items-center justify-center shadow-lg transform group-hover:scale-105 transition-transform"
+                        style={{ backgroundColor: 'var(--accent-primary)' }}
+                      >
+                        {isPlaying ? (
+                          <Volume2 size={18} />
+                        ) : (
+                          <Play size={18} className="fill-white ml-0.5" />
+                        )}
                       </div>
                     </div>
 
-                    {/* Duration Badge Bottom Right */}
-                    <div className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/85 text-white text-[11px] font-mono font-medium rounded-md tabular-nums">
+                    {/* Duration */}
+                    <div className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/85 text-white text-[11px] font-mono font-medium rounded-lg tabular-nums">
                       {track.duration || '3:45'}
                     </div>
 
-                    {/* 144p Data Saver Badge Bottom Left */}
-                    <div className="absolute bottom-2 left-2 px-1.5 py-0.5 bg-emerald-950/85 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold rounded-md flex items-center gap-0.5">
-                      <Zap size={10} className="fill-current text-emerald-400" />
+                    {/* Data Saver Indicator */}
+                    <div className="absolute bottom-2 left-2 px-1.5 py-0.5 bg-black/80 text-emerald-300 text-[10px] font-semibold rounded-lg flex items-center gap-0.5">
+                      <Zap size={10} className="fill-current" />
                       <span>144p</span>
                     </div>
-
-                    {/* Playing State Badge */}
-                    {isPlaying && (
-                      <div className="absolute top-2 left-2 px-2 py-0.5 bg-rose-600 text-white text-[10px] font-black rounded-lg flex items-center gap-1 shadow-md border border-white/20">
-                        <Volume2 size={12} />
-                        <span>PLAYING</span>
-                      </div>
-                    )}
                   </div>
 
                   {/* Video Info Row */}
-                  <div className="flex items-start gap-2.5 pt-0.5">
+                  <div className="flex items-start gap-2.5 px-0.5">
                     <div
                       onClick={(e) => {
                         e.stopPropagation();
                         handleSelectChannel(channel);
                       }}
-                      className="w-9 h-9 rounded-full shrink-0 overflow-hidden cursor-pointer hover:ring-2 hover:ring-rose-500 transition-all border border-[var(--m3-outline-variant)]"
+                      className="w-9 h-9 rounded-[13px] shrink-0 overflow-hidden cursor-pointer border border-[var(--m3-outline-variant)] hover:border-[var(--accent-primary)] transition-colors"
                       title={`Filter by ${channel}`}
                     >
                       <img
@@ -696,16 +654,16 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
 
                     <div onClick={() => onPlay(track)} className="flex-1 min-w-0 cursor-pointer">
                       <h3
-                        className={`text-sm font-semibold line-clamp-2 leading-snug group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors ${
+                        className={`text-sm font-semibold line-clamp-2 leading-snug transition-colors ${
                           isPlaying
-                            ? 'text-rose-600 dark:text-rose-400 font-bold'
-                            : 'text-slate-900 dark:text-zinc-100'
+                            ? 'text-[var(--m3-primary)] font-bold'
+                            : 'text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)]'
                         }`}
                       >
                         {title}
                       </h3>
 
-                      <div className="mt-1 space-y-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                      <div className="mt-1 space-y-0.5 text-xs text-[var(--m3-on-surface-variant)]">
                         <div
                           onClick={(e) => {
                             e.stopPropagation();
@@ -715,21 +673,21 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                               handleSelectChannel(channel);
                             }
                           }}
-                          className="hover:text-slate-900 dark:hover:text-zinc-100 flex items-center gap-1 cursor-pointer truncate"
+                          className="hover:text-[var(--m3-on-surface)] flex items-center gap-1 cursor-pointer truncate"
                         >
                           <span className="truncate font-medium">{channel}</span>
-                          <CheckCircle2 size={12} className="text-zinc-400 shrink-0" />
+                          <CheckCircle2 size={12} className="opacity-70 shrink-0" />
                         </div>
 
-                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
+                        <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
                           <span>{track.views || '850K views'}</span>
-                          <span>·</span>
+                          <span aria-hidden="true">·</span>
                           <span>{track.publishedTime || '3 days ago'}</span>
                         </div>
                       </div>
                     </div>
 
-                    {/* 3-Dots Action Menu */}
+                    {/* 3-Dots Expressive Menu */}
                     <div className="relative shrink-0 sub-kebab-menu-container">
                       <button
                         type="button"
@@ -737,7 +695,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                           e.stopPropagation();
                           setActiveMenuTrackId(isMenuOpen ? null : track.id);
                         }}
-                        className="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 rounded-full transition-colors cursor-pointer"
+                        className="w-9 h-9 flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container-high)] rounded-full transition-colors cursor-pointer"
                         title="More options"
                       >
                         <MoreVertical size={16} />
@@ -746,7 +704,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                       {isMenuOpen && (
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="absolute right-0 top-full mt-1 w-52 bg-[var(--m3-surface-container-lowest)] dark:bg-zinc-900 rounded-[20px] shadow-2xl border-[1.5px] border-[var(--m3-outline)] py-1.5 z-40 animate-scale-up"
+                          className="absolute right-0 top-full mt-1 w-52 bg-[var(--m3-surface-container-highest)] rounded-[22px] m3-elevation-3 border border-[var(--m3-outline-variant)] py-1.5 z-40 animate-scale-in"
                         >
                           <button
                             type="button"
@@ -754,10 +712,10 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                               onPlay(track);
                               setActiveMenuTrackId(null);
                             }}
-                            className="w-full px-3.5 py-2.5 text-left text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 cursor-pointer"
+                            className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] flex items-center gap-2.5 cursor-pointer"
                           >
-                            <Play size={15} className="text-rose-600" />
-                            <span>Play Video</span>
+                            <Play size={15} className="text-[var(--m3-primary)]" />
+                            <span>Play video</span>
                           </button>
 
                           <button
@@ -766,10 +724,10 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                               handleSelectChannel(channel);
                               setActiveMenuTrackId(null);
                             }}
-                            className="w-full px-3.5 py-2.5 text-left text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 cursor-pointer"
+                            className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] flex items-center gap-2.5 cursor-pointer"
                           >
-                            <Tv size={15} className="text-rose-500" />
-                            <span>Filter this channel only</span>
+                            <Tv size={15} className="text-[var(--m3-primary)]" />
+                            <span>Filter this channel</span>
                           </button>
 
                           {onOpenAddToPlaylist && (
@@ -779,9 +737,9 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                 onOpenAddToPlaylist(track);
                                 setActiveMenuTrackId(null);
                               }}
-                              className="w-full px-3.5 py-2.5 text-left text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 cursor-pointer"
+                              className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] flex items-center gap-2.5 cursor-pointer"
                             >
-                              <ListPlus size={15} className="text-indigo-500" />
+                              <ListPlus size={15} className="text-[var(--m3-on-surface-variant)]" />
                               <span>Save to playlist</span>
                             </button>
                           )}
@@ -793,9 +751,9 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                 onOpenMetadata(track);
                                 setActiveMenuTrackId(null);
                               }}
-                              className="w-full px-3.5 py-2.5 text-left text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 cursor-pointer"
+                              className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] flex items-center gap-2.5 cursor-pointer"
                             >
-                              <Info size={15} className="text-blue-500" />
+                              <Info size={15} className="text-[var(--m3-on-surface-variant)]" />
                               <span>Video details</span>
                             </button>
                           )}
@@ -806,10 +764,10 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                               onDownload(track);
                               setActiveMenuTrackId(null);
                             }}
-                            className="w-full px-3.5 py-2.5 text-left text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 cursor-pointer"
+                            className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] flex items-center gap-2.5 cursor-pointer"
                           >
-                            <Download size={15} className="text-emerald-500" />
-                            <span>Download (144p Saver)</span>
+                            <Download size={15} className="text-emerald-600 dark:text-emerald-400" />
+                            <span>Download offline</span>
                           </button>
 
                           <div className="h-px bg-[var(--m3-outline-variant)] my-1" />
@@ -819,52 +777,52 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                             onClick={() => {
                               onToggleFavorite(track);
                               setActiveMenuTrackId(null);
-                              onShowToast('Added to Liked videos', 'success');
+                              onShowToast('Updated Liked videos', 'success');
                             }}
-                            className="w-full px-3.5 py-2.5 text-left text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 cursor-pointer"
+                            className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] flex items-center gap-2.5 cursor-pointer"
                           >
-                            <Heart size={15} className="text-rose-500" />
+                            <Heart size={15} className="text-[var(--m3-primary)]" />
                             <span>Like video</span>
                           </button>
                         </div>
                       )}
                     </div>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
         ) : (
-          <div className="m3-sub-card py-14 text-center space-y-3 rounded-[24px] border-dashed border-[var(--m3-outline)] p-6 max-w-lg mx-auto">
-            <div className="w-14 h-14 rounded-[18px] bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300 flex items-center justify-center mx-auto border border-rose-500/20">
+          <div className="m3-sub-card py-14 text-center space-y-3 rounded-[28px] border-dashed border-[var(--m3-outline)] p-6 max-w-lg mx-auto">
+            <div className="w-14 h-14 rounded-[20px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center mx-auto">
               <Tv size={26} />
             </div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            <h3 className="font-display text-lg font-bold text-[var(--m3-on-surface)]">
               {selectedChannelFilter
-                ? `No uploads found for "${selectedChannelFilter}"`
-                : 'No subscription uploads found'}
+                ? `No uploads found for ${selectedChannelFilter}`
+                : 'No subscription uploads yet'}
             </h3>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mx-auto">
+            <p className="text-xs text-[var(--m3-on-surface-variant)] max-w-sm mx-auto">
               {selectedChannelFilter
-                ? 'This channel may not have uploaded recently or matches your active filters.'
-                : 'Try discovering and subscribing to more channels from your YouTube account.'}
+                ? 'This channel has no matching uploads for your active filter.'
+                : 'Discover and subscribe to channels to see their newest videos here.'}
             </p>
             <div className="flex items-center justify-center gap-2 pt-2">
               {selectedChannelFilter && (
                 <button
                   type="button"
                   onClick={() => handleSelectChannel(null)}
-                  className="min-h-[44px] px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-[16px] transition-colors cursor-pointer"
+                  className="h-11 px-5 m3-filled-btn text-xs cursor-pointer"
                 >
-                  Show All Channels
+                  Show all channels
                 </button>
               )}
               <button
                 type="button"
                 onClick={onOpenSubscriptionsModal}
-                className="min-h-[44px] px-4 m3-sub-card text-slate-800 dark:text-zinc-200 font-bold text-xs rounded-[16px] cursor-pointer"
+                className="h-11 px-5 m3-tonal-btn text-xs cursor-pointer"
               >
-                Manage Channels
+                Manage channels
               </button>
             </div>
           </div>

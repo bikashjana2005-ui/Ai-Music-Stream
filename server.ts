@@ -2,6 +2,7 @@ import express from "express";
 import path from "path";
 import fs from "fs";
 import { GoogleGenAI, Type } from "@google/genai";
+import { registerGeoTvRoutes } from "./geotvServer";
 
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
@@ -3193,6 +3194,9 @@ app.post("/api/xtream", async (req, res) => {
     return res.status(500).json({ error: "Failed to connect to Xtream Codes server", message: err.message });
   }
 });
+
+// --- Register GeoTv Ultra Backend Routes (HLS Proxy, 144p Relay, Real-Time EPG, Kids 144p, AI Suggest) ---
+registerGeoTvRoutes(app);
 
 // --- Vite Middleware / Static Server Setup ---
 async function startServer() {

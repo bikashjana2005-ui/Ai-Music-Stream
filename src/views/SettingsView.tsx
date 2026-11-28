@@ -57,6 +57,8 @@ import { CloudflareConfig, YouTubeChannelProfile, PlayerEngine } from '../types'
 import { getSavedCloudflareConfig, saveCloudflareConfig, measureCloudflareLatency } from '../utils/cloudflare';
 import { MorPankhIcon } from '../components/JanmashtamiEffect';
 import { isJanmashtamiActive } from '../utils/janmashtami';
+import { GeoTvSettingsSection } from '../geotv/components/GeoTvSettingsSection';
+import type { GeoTvController } from '../geotv/useGeoTvState';
 
 interface SettingsViewProps {
   darkMode: boolean;
@@ -96,9 +98,11 @@ interface SettingsViewProps {
   onChangePlayerEngine?: (engine: PlayerEngine) => void;
   isDataSaverMode?: boolean;
   onToggleDataSaverMode?: (enabled: boolean) => void;
+  embedded?: boolean;
+  geotv?: GeoTvController;
 }
 
-type TabType = 'all' | 'video' | 'datasaver' | 'audio' | 'appearance' | 'network' | 'account' | 'app';
+type TabType = 'all' | 'geotv' | 'video' | 'datasaver' | 'audio' | 'appearance' | 'network' | 'account' | 'app';
 
 /**
  * Material Design 3 Expressive Switch
@@ -122,17 +126,23 @@ const M3Switch: React.FC<{
         e.stopPropagation();
         onChange(!checked);
       }}
-      className={`relative inline-flex h-8 w-[52px] shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:opacity-50 select-none ${
+      style={
         checked
-          ? 'bg-rose-600 border-rose-600 dark:bg-rose-500 dark:border-rose-500'
-          : 'bg-slate-200 border-slate-400 dark:bg-zinc-800 dark:border-zinc-600'
+          ? { backgroundColor: 'var(--accent-primary)', borderColor: 'var(--accent-primary)' }
+          : undefined
+      }
+      className={`relative inline-flex h-8 w-[52px] shrink-0 cursor-pointer rounded-full border-2 transition-all duration-200 ease-in-out focus:outline-none disabled:opacity-50 select-none ${
+        checked
+          ? ''
+          : 'bg-[var(--m3-surface-container-highest)] border-[var(--m3-outline)]'
       }`}
     >
       <span
+        style={checked ? { color: 'var(--accent-primary)' } : undefined}
         className={`pointer-events-none flex items-center justify-center rounded-full transition-all duration-200 ease-in-out ${
           checked
-            ? 'h-6 w-6 translate-x-[22px] bg-white text-rose-600 shadow-sm'
-            : 'h-4 w-4 translate-x-1.5 translate-y-1 bg-slate-500 dark:bg-zinc-400'
+            ? 'h-6 w-6 translate-x-[22px] translate-y-[2px] bg-white shadow-sm'
+            : 'h-4 w-4 translate-x-1.5 translate-y-1.5 bg-[var(--m3-on-surface-variant)]'
         }`}
       >
         {checked && <Check size={14} className="stroke-[3]" />}
@@ -177,7 +187,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   playerEngine = 'nocookie',
   onChangePlayerEngine,
   isDataSaverMode = true,
-  onToggleDataSaverMode
+  onToggleDataSaverMode,
+  embedded = false,
+  geotv
 }) => {
   const [activeTab, setActiveTab] = useState<TabType>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -292,10 +304,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const showAppearance = (activeTab === 'all' || activeTab === 'appearance') && (!q || ['theme', 'look', 'dark', 'light', 'accent', 'color', 'hex', 'palette', 'mode'].some(k => k.includes(q)));
   const showNetwork = (activeTab === 'all' || activeTab === 'network') && (!q || ['speed', 'network', 'cloudflare', 'dns', '1.1.1.1', 'latency', 'api', 'engine', 'invidious', 'key'].some(k => k.includes(q)));
   const showAccount = (activeTab === 'all' || activeTab === 'account') && (!q || ['account', 'google', 'cloud', 'sync', 'login', 'subscriptions', 'firestore', 'backup', 'profile'].some(k => k.includes(q)));
+  const showGeoTv = Boolean(geotv) && (activeTab === 'all' || activeTab === 'geotv') && (!q || ['geotv', 'live', 'tv', 'epg', '144p', 'pin', 'lock', 'security', 'offline', 'watchlist', 'catchup', 'low end'].some(k => k.includes(q)));
   const showApp = (activeTab === 'all' || activeTab === 'app') && (!q || ['app', 'android', 'apk', 'install', 'share', 'cache', 'storage', 'reset', 'clear', 'about', 'version'].some(k => k.includes(q)));
 
   const tabs: { id: TabType; label: string; icon: React.ReactNode }[] = [
     { id: 'all', label: 'All Settings', icon: <Layers size={14} /> },
+    ...(geotv ? [{ id: 'geotv' as TabType, label: 'GeoTv & PIN Lock', icon: <Tv size={14} /> }] : []),
     { id: 'video', label: 'Video Quality', icon: <Tv size={14} /> },
     { id: 'datasaver', label: 'Data Saving', icon: <Gauge size={14} /> },
     { id: 'audio', label: 'Sound & Audio', icon: <Headphones size={14} /> },
@@ -319,19 +333,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const initialLetter = (displayName.trim()[0] || 'B').toUpperCase();
 
   return (
-    <div className="w-full space-y-2.5 animate-fade-in pb-44 sm:pb-48 select-none px-0 pt-0 font-sans">
-      
+    <div className={`w-full space-y-2.5 animate-fade-in select-none px-0 pt-0 font-sans text-[var(--m3-on-surface)] ${embedded ? 'pb-0' : 'pb-44 sm:pb-48'}`}>
+
       {/* ========================================================================= */}
-      {/* MATERIAL DESIGN 3 EXPRESSIVE: TOP APP BAR & TITLE                         */}
+      {/* MATERIAL DESIGN 3 EXPRESSIVE: HEADER BAR                                  */}
       {/* ========================================================================= */}
-      <div className="m3-edge-section border-t-0 px-3.5 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+      <div className={`m3-edge-section ${embedded ? '' : 'border-t-0'} px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex items-center justify-between gap-3`}>
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-rose-600 dark:text-rose-400 block">
-            Material 3 Expressive
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-            Settings
-          </h1>
+          <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--m3-on-surface)] tracking-tight">
+            Settings & preferences
+          </h2>
+          <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
+            Personalize playback, Material You colors, data saving, and account sync.
+          </p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -340,96 +354,99 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               type="button"
               onClick={() => onSyncYouTubeAll()}
               disabled={isYouTubeSyncing}
-              className="min-h-[40px] px-4 rounded-full m3-sub-card text-slate-800 dark:text-zinc-200 text-xs font-bold m3-expressive-bounce flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="m3-tonal-btn min-h-[40px] px-4 text-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
               title="Sync All YouTube Data"
             >
-              <RefreshCw size={14} className={isYouTubeSyncing ? 'animate-spin text-rose-500' : ''} />
-              <span className="hidden sm:inline">Sync All</span>
+              <RefreshCw size={14} className={isYouTubeSyncing ? 'animate-spin' : ''} />
+              <span className="hidden sm:inline">Sync all</span>
             </button>
           )}
         </div>
       </div>
 
       {/* ========================================================================= */}
-      {/* 1. M3 EXPRESSIVE HERO USER PROFILE CARD                                   */}
+      {/* 1. M3 EXPRESSIVE HERO USER PROFILE CARD (hidden when embedded in You tab) */}
       {/* ========================================================================= */}
-      <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 transition-all">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-[20px] bg-gradient-to-tr from-rose-600 via-red-600 to-amber-500 text-white flex items-center justify-center text-xl font-black shadow-lg shadow-rose-600/25 border-2 border-white/50 dark:border-white/15 shrink-0">
-              {initialLetter}
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate">
-                  {displayName}
-                </h2>
-                {savedMobileUser?.verified ? (
-                  <span className="px-2.5 py-0.5 rounded-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-bold flex items-center gap-1">
-                    <ShieldCheck size={11} /> Verified OTP
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-0.5 rounded-[10px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-rose-500/25 text-[10px] font-black uppercase tracking-wider">
-                    Cloud Synced
-                  </span>
-                )}
+      {!embedded && (
+        <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-4 sm:py-5 transition-all">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-[22px] bg-accent-gradient text-white flex items-center justify-center font-display text-xl font-extrabold shadow-accent-glow border border-white/20 shrink-0">
+                {initialLetter}
               </div>
-              <p className="text-xs text-slate-600 dark:text-zinc-400 truncate mt-0.5 font-medium">
-                {userEmail}
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--m3-on-surface)] truncate">
+                    {displayName}
+                  </h2>
+                  {savedMobileUser?.verified ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                      <ShieldCheck size={13} /> Verified OTP
+                    </span>
+                  ) : (
+                    <span className="text-xs font-bold text-[var(--m3-primary)]">
+                      · Cloud synced
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[var(--m3-on-surface-variant)] truncate mt-0.5 font-medium">
+                  {userEmail}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {(user || savedMobileUser) ? (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      localStorage.removeItem('aura_mobile_auth');
+                      localStorage.removeItem('aura_mobile_verified');
+                    } catch {}
+                    await logoutUser();
+                    onShowToast('Signed out of account', 'info');
+                  }}
+                  className="min-h-[44px] px-4 rounded-full m3-sub-card text-[var(--m3-on-surface)] hover:text-[var(--m3-primary)] text-xs font-bold m3-expressive-bounce flex items-center gap-2 cursor-pointer"
+                >
+                  <LogOut size={14} />
+                  <span>Sign out</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onOpenAuthModal && onOpenAuthModal()}
+                  className="m3-filled-btn min-h-[44px] px-5 text-xs flex items-center gap-2 cursor-pointer"
+                >
+                  <LogIn size={14} />
+                  <span>Connect account</span>
+                </button>
+              )}
             </div>
           </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {(user || savedMobileUser) ? (
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    localStorage.removeItem('aura_mobile_auth');
-                    localStorage.removeItem('aura_mobile_verified');
-                  } catch {}
-                  await logoutUser();
-                  onShowToast('Signed out of account', 'info');
-                }}
-                className="min-h-[44px] px-4 rounded-full m3-sub-card text-slate-800 dark:text-zinc-200 hover:text-rose-600 text-xs font-bold m3-expressive-bounce flex items-center gap-2 cursor-pointer"
-              >
-                <LogOut size={14} />
-                <span>Sign out</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onOpenAuthModal && onOpenAuthModal()}
-                className="min-h-[44px] px-5 rounded-full bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-xs font-bold shadow-md shadow-rose-600/30 m3-expressive-bounce flex items-center gap-2 cursor-pointer"
-              >
-                <LogIn size={14} />
-                <span>Connect Account</span>
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* ========================================================================= */}
       {/* 2. M3 EXPRESSIVE SEARCH & TONAL CHIPS SECTION                             */}
       {/* ========================================================================= */}
-      <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-4 space-y-3">
-        {/* M3 Search Bar */}
+      <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-4 space-y-3">
+        {/* M3 Pill Search Bar */}
         <div className="relative">
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search all settings..."
-            className="w-full h-11 bg-[var(--m3-surface-container-lowest)] dark:bg-[var(--m3-surface-container-high)] text-slate-900 dark:text-white text-xs sm:text-sm pl-11 pr-10 rounded-[18px] border border-[var(--m3-outline-variant)] focus:outline-none focus:border-rose-500 font-medium placeholder:text-slate-500 dark:placeholder:text-zinc-500 transition-colors"
+            className="w-full h-11 bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface)] text-sm pl-11 pr-10 rounded-full border border-[var(--m3-outline-variant)] focus:outline-none focus:border-[var(--accent-primary)] focus:bg-[var(--m3-surface-container-lowest)] dark:focus:bg-[var(--m3-surface-container-highest)] font-medium placeholder:text-[var(--m3-on-surface-variant)] transition-all"
           />
-          <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-zinc-400 pointer-events-none" />
+          <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)] pointer-events-none" />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 flex items-center justify-center hover:opacity-80 text-xs cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface)] flex items-center justify-center hover:opacity-80 text-xs cursor-pointer"
+              aria-label="Clear search"
             >
               ✕
             </button>
@@ -437,7 +454,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* M3 Tonal Filter Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2 border-t border-[var(--m3-outline-variant)]">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2.5 border-t border-[var(--m3-outline-variant)]">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id && !searchQuery;
             return (
@@ -448,10 +465,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   setActiveTab(tab.id);
                   setSearchQuery('');
                 }}
-                className={`min-h-[40px] px-3.5 rounded-[16px] text-xs font-bold shrink-0 transition-all flex items-center gap-2 cursor-pointer m3-expressive-bounce select-none whitespace-nowrap ${
+                className={`min-h-[40px] px-4 rounded-full text-xs font-bold shrink-0 transition-all flex items-center gap-2 cursor-pointer m3-expressive-bounce select-none whitespace-nowrap ${
                   isActive
-                    ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
-                    : 'm3-sub-card text-slate-700 dark:text-zinc-300'
+                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)]'
+                    : 'm3-sub-card text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'
                 }`}
               >
                 {tab.icon}
@@ -463,24 +480,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </section>
 
       {/* ========================================================================= */}
-      {/* 3. M3 EXPRESSIVE GROUPED CARDS                                            */}
+      {/* 3. M3 EXPRESSIVE GROUPED PREFERENCE SECTIONS                              */}
       {/* ========================================================================= */}
       <div className="space-y-2.5">
 
         {/* ----------------------------------------------------------------------- */}
-        {/* GROUP: VIDEO QUALITY PREFERENCES (M3 Expressive Card)                   */}
+        {/* GROUP: VIDEO QUALITY PREFERENCES                                        */}
         {/* ----------------------------------------------------------------------- */}
         {showVideoQuality && (
-          <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-5">
+          <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-5 space-y-5">
             <div className="flex items-center gap-3.5 border-b border-[var(--m3-outline-variant)] pb-4">
-              <div className="w-10 h-10 rounded-[16px] bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300 border border-rose-500/20 flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-[18px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)] flex items-center justify-center shrink-0">
                 <Tv size={20} />
               </div>
               <div>
-                <h2 className="text-base font-black text-slate-900 dark:text-white">
-                  Video Quality Preferences
+                <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--m3-on-surface)] tracking-tight">
+                  Video quality preferences
                 </h2>
-                <p className="text-xs text-slate-600 dark:text-zinc-400">
+                <p className="text-xs text-[var(--m3-on-surface-variant)]">
                   Select default streaming quality for mobile networks and Wi-Fi.
                 </p>
               </div>
@@ -488,7 +505,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {/* Mobile Video Quality */}
             <div className="space-y-2.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 block">
+              <span className="text-xs font-bold text-[var(--m3-on-surface-variant)] block">
                 Video quality on mobile networks
               </span>
               <div className="space-y-2">
@@ -502,24 +519,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <div
                       key={`mob-qual-${item.id}`}
                       onClick={() => handleSelectMobileQuality(item.id as any)}
-                      className={`p-3.5 rounded-2xl border flex items-center justify-between cursor-pointer transition-all ${
-                        isSelected 
-                          ? 'border-rose-500 bg-rose-500/10 dark:bg-rose-500/15 shadow-xs' 
-                          : 'border-slate-200/80 dark:border-white/[0.06] bg-white dark:bg-[#1a1a20] hover:bg-slate-100 dark:hover:bg-zinc-800'
+                      className={`p-4 rounded-[22px] border flex items-center justify-between cursor-pointer transition-all ${
+                        isSelected
+                          ? 'bg-[var(--m3-primary-container)]/55 border-[var(--accent-primary)]'
+                          : 'm3-sub-card'
                       }`}
                     >
                       <div className="space-y-0.5 pr-3">
-                        <span className="text-xs font-bold text-slate-900 dark:text-white block">
+                        <span className="text-xs sm:text-sm font-bold text-[var(--m3-on-surface)] block">
                           {item.title}
                         </span>
-                        <span className="text-[11px] text-slate-500 dark:text-zinc-400 block">
+                        <span className="text-xs text-[var(--m3-on-surface-variant)] block">
                           {item.desc}
                         </span>
                       </div>
-                      <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all ${
-                        isSelected ? 'border-rose-600 dark:border-rose-400' : 'border-slate-400 dark:border-zinc-500'
-                      }`}>
-                        {isSelected && <div className="w-2.5 h-2.5 rounded-full bg-rose-600 dark:bg-rose-400" />}
+                      <div
+                        className="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all"
+                        style={{
+                          borderColor: isSelected ? 'var(--accent-primary)' : 'var(--m3-outline)'
+                        }}
+                      >
+                        {isSelected && (
+                          <div
+                            className="w-2.5 h-2.5 rounded-full"
+                            style={{ backgroundColor: 'var(--accent-primary)' }}
+                          />
+                        )}
                       </div>
                     </div>
                   );
@@ -527,8 +552,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
+            {/* Wi-Fi Video Quality */}
+            <div className="space-y-2.5">
+              <span className="text-xs font-bold text-[var(--m3-on-surface-variant)] block">
+                Video quality on Wi-Fi
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {[
+                  { id: 'auto', title: 'Auto', desc: 'Balanced' },
+                  { id: 'higher', title: 'Higher (1080p)', desc: 'Sharpest video' },
+                  { id: 'data_saver', title: 'Data saver (144p)', desc: 'Fastest start' },
+                ].map((item) => {
+                  const isSelected = videoQualityWifi === item.id;
+                  return (
+                    <button
+                      type="button"
+                      key={`wifi-qual-${item.id}`}
+                      onClick={() => handleSelectWifiQuality(item.id as any)}
+                      className={`p-3.5 rounded-[20px] border text-left transition-all cursor-pointer m3-expressive-bounce ${
+                        isSelected
+                          ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border-[var(--accent-primary)]'
+                          : 'm3-sub-card text-[var(--m3-on-surface)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold">{item.title}</span>
+                        {isSelected && <Check size={14} className="stroke-[2.75]" />}
+                      </div>
+                      <span className="text-[11px] opacity-80 block mt-0.5">{item.desc}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Quality Selector Popup Toggle with M3 Switch */}
-            <div 
+            <div
               onClick={() => {
                 const nextVal = !selectQualityEveryVideo;
                 setSelectQualityEveryVideo(nextVal);
@@ -542,13 +601,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onShowToast('Quality selector popup disabled (direct play enabled)', 'info');
                 }
               }}
-              className="p-3.5 rounded-2xl bg-white dark:bg-[#1a1a20] border border-slate-200/80 dark:border-white/[0.06] flex items-center justify-between cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all"
+              className="m3-sub-card p-4 rounded-[22px] flex items-center justify-between cursor-pointer"
             >
               <div className="space-y-0.5 pr-3">
-                <span className="text-xs font-bold text-slate-900 dark:text-white block">
+                <span className="text-xs sm:text-sm font-bold text-[var(--m3-on-surface)] block">
                   Show quality selector popup on video tap
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-zinc-400 block">
+                <span className="text-xs text-[var(--m3-on-surface-variant)] block">
                   Displays resolution options (Auto, High Quality, 144p Data Saver) before playing
                 </span>
               </div>
@@ -572,34 +631,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         )}
 
         {/* ----------------------------------------------------------------------- */}
-        {/* GROUP: DATA SAVING (M3 Expressive Card)                                 */}
+        {/* GROUP: DATA SAVING                                                      */}
         {/* ----------------------------------------------------------------------- */}
         {showDataSaving && (
-          <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-5">
+          <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-5 space-y-5">
             <div className="flex items-center gap-3.5 border-b border-[var(--m3-outline-variant)] pb-4">
-              <div className="w-10 h-10 rounded-[16px] bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300 border border-rose-500/20 flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-[18px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)] flex items-center justify-center shrink-0">
                 <Gauge size={20} />
               </div>
               <div>
-                <h2 className="text-base font-black text-slate-900 dark:text-white">
-                  Data Saving Mode
+                <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--m3-on-surface)] tracking-tight">
+                  Data saving mode
                 </h2>
-                <p className="text-xs text-slate-600 dark:text-zinc-400">
+                <p className="text-xs text-[var(--m3-on-surface-variant)]">
                   Control bandwidth, stream packet reduction, and background Wi-Fi usage.
                 </p>
               </div>
             </div>
 
             {/* Master Data Saving Switch */}
-            <div 
+            <div
               onClick={() => handleToggleMainDataSaving(!dataSavingMode)}
-              className="p-4 rounded-2xl bg-white dark:bg-[#1a1a20] border border-slate-200/80 dark:border-white/[0.06] flex items-center justify-between cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all"
+              className="m3-sub-card p-4 rounded-[22px] flex items-center justify-between cursor-pointer"
             >
               <div className="space-y-0.5 pr-3">
-                <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                  Master Data Saving Mode
+                <span className="text-xs sm:text-sm font-bold text-[var(--m3-on-surface)] block">
+                  Master data saving mode
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-zinc-400 block">
+                <span className="text-xs text-[var(--m3-on-surface-variant)] block">
                   Automatically enforces lowest video and audio stream bitrates
                 </span>
               </div>
@@ -610,11 +669,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             {/* Granular Data Saving Controls */}
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 block">
+            <div className="space-y-2.5">
+              <span className="text-xs font-bold text-[var(--m3-on-surface-variant)] block">
                 Detailed data saving settings
               </span>
-              <div className="space-y-2">
+              <div className="m3-sub-card rounded-[24px] divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
                 {[
                   {
                     id: 'reduceVideo',
@@ -660,9 +719,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <div
                     key={`ds-setting-${item.id}`}
                     onClick={() => item.toggle(!item.value)}
-                    className="p-3.5 rounded-2xl bg-white dark:bg-[#1a1a20] border border-slate-200/80 dark:border-white/[0.06] flex items-center justify-between cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all"
+                    className="px-4 py-3.5 flex items-center justify-between cursor-pointer hover:bg-[var(--m3-surface-container-high)] transition-colors"
                   >
-                    <span className="text-xs font-bold text-slate-900 dark:text-white pr-3">
+                    <span className="text-xs sm:text-sm font-semibold text-[var(--m3-on-surface)] pr-3">
                       {item.label}
                     </span>
                     <M3Switch
@@ -677,60 +736,61 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         )}
 
         {/* ----------------------------------------------------------------------- */}
-        {/* GROUP: SOUND & AUDIO ENGINE (M3 Expressive Card)                        */}
+        {/* GROUP: SOUND & AUDIO ENGINE                                             */}
         {/* ----------------------------------------------------------------------- */}
         {showAudio && (
-          <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-5">
-            <div className="flex items-center justify-between border-b border-[var(--m3-outline-variant)] pb-4">
+          <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+            <div className="flex items-center justify-between border-b border-[var(--m3-outline-variant)] pb-4 gap-3">
               <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-[16px] bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300 border border-rose-500/20 flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-[18px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)] flex items-center justify-center shrink-0">
                   <Headphones size={20} />
                 </div>
                 <div>
-                  <h2 className="text-base font-black text-slate-900 dark:text-white">
-                    Sound & Audio Engine
+                  <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--m3-on-surface)] tracking-tight">
+                    Sound & audio engine
                   </h2>
-                  <p className="text-xs text-slate-600 dark:text-zinc-400">
+                  <p className="text-xs text-[var(--m3-on-surface-variant)]">
                     High-fidelity bitrates, acoustic presets, and instant playback.
                   </p>
                 </div>
               </div>
-              <span className="px-3 py-1 rounded-full bg-rose-600/15 text-rose-600 dark:text-rose-400 text-xs font-mono font-bold border border-rose-500/30">
+              <span className="font-mono text-xs font-bold text-[var(--m3-primary)] tabular-nums shrink-0">
                 {audioQuality}
               </span>
             </div>
 
             {/* Bitrate Selector Grid */}
             <div className="space-y-2.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 block">
-                Audio Stream Bitrate
+              <span className="text-xs font-bold text-[var(--m3-on-surface-variant)] block">
+                Audio stream bitrate
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {[
-                  { q: '128k', label: '128 kbps', sub: 'Data Saver' },
+                  { q: '128k', label: '128 kbps', sub: 'Data saver' },
                   { q: '192k', label: '192 kbps', sub: 'Standard' },
-                  { q: '256k', label: '256 kbps', sub: 'High-Res' },
+                  { q: '256k', label: '256 kbps', sub: 'High-res' },
                   { q: '320k', label: '320 kbps', sub: 'Lossless' },
                 ].map((item) => {
                   const isSelected = audioQuality === item.q;
                   return (
                     <button
+                      type="button"
                       key={`bitrate-btn-${item.q}`}
                       onClick={() => {
                         setAudioQuality(item.q);
                         onShowToast(`Audio bitrate set to ${item.label}`, 'success');
                       }}
-                      className={`p-3 rounded-2xl text-left border transition-all cursor-pointer ${
+                      className={`p-3.5 rounded-[20px] text-left border transition-all cursor-pointer m3-expressive-bounce ${
                         isSelected
-                          ? 'bg-rose-500/15 border-rose-500 text-rose-600 dark:text-rose-400 shadow-xs'
-                          : 'bg-white dark:bg-[#1a1a20] border-slate-200/80 dark:border-white/[0.06] text-slate-800 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                          ? 'bg-[var(--m3-primary-container)] border-[var(--accent-primary)] text-[var(--m3-on-primary-container)]'
+                          : 'm3-sub-card text-[var(--m3-on-surface)]'
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-black">{item.label}</span>
-                        {isSelected && <Check size={14} className="text-rose-600 dark:text-rose-400" />}
+                        <span className="font-mono text-xs font-bold tabular-nums">{item.label}</span>
+                        {isSelected && <Check size={14} className="stroke-[2.75]" />}
                       </div>
-                      <span className="text-[10px] text-slate-500 dark:text-zinc-400 block mt-0.5">{item.sub}</span>
+                      <span className="text-[11px] opacity-80 block mt-0.5">{item.sub}</span>
                     </button>
                   );
                 })}
@@ -738,19 +798,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             {/* Instant Play on Tap with M3 Switch */}
-            <div 
+            <div
               onClick={() => {
                 const next = !autoPlayOnSelect;
                 setAutoPlayOnSelect(next);
                 onShowToast(next ? 'Instant playback on click enabled' : 'Auto-play disabled', 'info');
               }}
-              className="p-3.5 rounded-2xl bg-white dark:bg-[#1a1a20] border border-slate-200/80 dark:border-white/[0.06] flex items-center justify-between cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all"
+              className="m3-sub-card p-4 rounded-[22px] flex items-center justify-between cursor-pointer"
             >
               <div className="space-y-0.5 pr-3">
-                <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                  Instant Play on Tap
+                <span className="text-xs sm:text-sm font-bold text-[var(--m3-on-surface)] block">
+                  Instant play on tap
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-zinc-400 block">
+                <span className="text-xs text-[var(--m3-on-surface-variant)] block">
                   Immediately start playing video or audio when selecting any item
                 </span>
               </div>
@@ -765,10 +825,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {/* Equalizer Tuning */}
             <div className="space-y-2.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 block">
-                Acoustic Equalizer Presets
+              <span className="text-xs font-bold text-[var(--m3-on-surface-variant)] block">
+                Acoustic equalizer presets
               </span>
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
                 {[
                   { id: 'bass', label: 'Bass Boost' },
                   { id: 'vocal', label: 'Vocal Clarity' },
@@ -777,15 +837,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   { id: 'flat', label: 'Flat Studio' },
                 ].map((eq) => (
                   <button
+                    type="button"
                     key={`eq-btn-${eq.id}`}
                     onClick={() => {
                       setEqualizerPreset(eq.id);
                       onShowToast(`Equalizer: ${eq.label}`, 'success');
                     }}
-                    className={`h-9 px-4 rounded-xl text-xs font-bold shrink-0 transition-all border cursor-pointer ${
+                    className={`min-h-[40px] px-4 rounded-full text-xs font-bold shrink-0 transition-all cursor-pointer m3-expressive-bounce whitespace-nowrap ${
                       equalizerPreset === eq.id
-                        ? 'bg-rose-600 text-white border-rose-600 shadow-md shadow-rose-600/30 dark:bg-rose-500'
-                        : 'bg-white dark:bg-[#1a1a20] text-slate-700 dark:text-zinc-300 border-slate-200/80 dark:border-white/[0.06] hover:bg-slate-100 dark:hover:bg-zinc-800'
+                        ? 'm3-filled-btn'
+                        : 'm3-sub-card text-[var(--m3-on-surface)]'
                     }`}
                   >
                     {eq.label}
@@ -797,20 +858,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         )}
 
         {/* ----------------------------------------------------------------------- */}
-        {/* GROUP: THEMES & MATERIAL YOU PALETTES (M3 Expressive Card)              */}
+        {/* GROUP: THEMES & MATERIAL YOU DYNAMIC PALETTES                           */}
         {/* ----------------------------------------------------------------------- */}
         {showAppearance && (
-          <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-5">
+          <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-5 space-y-5">
             <div className="flex items-center gap-3.5 border-b border-[var(--m3-outline-variant)] pb-4">
-              <div className="w-10 h-10 rounded-[16px] bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300 border border-rose-500/20 flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-[18px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)] flex items-center justify-center shrink-0">
                 <Palette size={20} />
               </div>
               <div>
-                <h2 className="text-base font-black text-slate-900 dark:text-white">
-                  Theme & Dynamic Colors
+                <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--m3-on-surface)] tracking-tight">
+                  Theme & Material You colors
                 </h2>
-                <p className="text-xs text-slate-600 dark:text-zinc-400">
-                  Switch Dark/Light mode and personalize your Material You dynamic palette.
+                <p className="text-xs text-[var(--m3-on-surface-variant)]">
+                  Switch Dark or Light mode and personalize your dynamic tonal palette across the entire app.
                 </p>
               </div>
             </div>
@@ -818,77 +879,96 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             {/* Dark / Light Mode Selector */}
             <div className="grid grid-cols-2 gap-3">
               <button
+                type="button"
                 onClick={() => {
                   setDarkMode(true);
                   onShowToast('Dark Mode enabled', 'info');
                 }}
-                className={`p-4 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
+                className={`p-4 rounded-[24px] border text-left transition-all flex items-center gap-3 cursor-pointer m3-expressive-bounce ${
                   darkMode
-                    ? 'bg-rose-500/15 border-rose-500 text-rose-600 dark:text-rose-400 shadow-xs'
-                    : 'bg-white dark:bg-[#1a1a20] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                    ? 'bg-[var(--m3-primary-container)] border-[var(--accent-primary)] text-[var(--m3-on-primary-container)]'
+                    : 'm3-sub-card text-[var(--m3-on-surface)]'
                 }`}
               >
-                <div className="w-10 h-10 rounded-xl bg-slate-900 text-rose-400 flex items-center justify-center shrink-0 shadow-sm">
+                <div className="w-10 h-10 rounded-[14px] bg-[#18161d] text-[#ece8f3] flex items-center justify-center shrink-0 border border-white/10">
                   <Moon size={18} />
                 </div>
-                <div>
-                  <span className="text-xs font-bold block text-slate-900 dark:text-white">Obsidian Dark</span>
-                  <span className="text-[10px] text-slate-500 dark:text-zinc-400">Primary AMOLED Dark</span>
+                <div className="min-w-0">
+                  <span className="font-display text-sm font-extrabold block truncate">
+                    Obsidian dark
+                  </span>
+                  <span className="text-[11px] opacity-80 block truncate">
+                    Tonal dark surface
+                  </span>
                 </div>
-                {darkMode && <Check size={16} className="ml-auto text-rose-600 dark:text-rose-400" />}
+                {darkMode && <Check size={16} className="ml-auto shrink-0 stroke-[2.75]" />}
               </button>
 
               <button
+                type="button"
                 onClick={() => {
                   setDarkMode(false);
                   onShowToast('Light Mode enabled', 'info');
                 }}
-                className={`p-4 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
+                className={`p-4 rounded-[24px] border text-left transition-all flex items-center gap-3 cursor-pointer m3-expressive-bounce ${
                   !darkMode
-                    ? 'bg-amber-500/15 border-amber-500 text-amber-700 dark:text-amber-400 shadow-xs'
-                    : 'bg-white dark:bg-[#1a1a20] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                    ? 'bg-[var(--m3-primary-container)] border-[var(--accent-primary)] text-[var(--m3-on-primary-container)]'
+                    : 'm3-sub-card text-[var(--m3-on-surface)]'
                 }`}
               >
-                <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 shadow-sm">
+                <div className="w-10 h-10 rounded-[14px] bg-[#faf8fc] text-amber-600 flex items-center justify-center shrink-0 border border-black/10">
                   <Sun size={18} />
                 </div>
-                <div>
-                  <span className="text-xs font-bold block text-slate-900 dark:text-white">Crisp Light</span>
-                  <span className="text-[10px] text-slate-500 dark:text-zinc-400">Daytime atmosphere</span>
+                <div className="min-w-0">
+                  <span className="font-display text-sm font-extrabold block truncate">
+                    Porcelain light
+                  </span>
+                  <span className="text-[11px] opacity-80 block truncate">
+                    Daytime tonal surface
+                  </span>
                 </div>
-                {!darkMode && <Check size={16} className="ml-auto text-amber-600" />}
+                {!darkMode && <Check size={16} className="ml-auto shrink-0 stroke-[2.75]" />}
               </button>
             </div>
 
-            {/* Accent Presets */}
+            {/* Material You Dynamic Palette Swatches */}
             <div className="space-y-2.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 block">
-                Material You Dynamic Palette
+              <span className="text-xs font-bold text-[var(--m3-on-surface-variant)] block">
+                Material You dynamic palette
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {ACCENT_PRESETS.map((preset) => {
                   const isSelected = accentThemeId === preset.id;
                   return (
                     <button
+                      type="button"
                       key={`accent-btn-${preset.id}`}
                       onClick={() => {
                         setAccentThemeId(preset.id);
                         onShowToast(`Theme set to ${preset.name}`, 'success');
                       }}
-                      className={`p-3 rounded-2xl border text-left transition-all flex items-center gap-2.5 cursor-pointer ${
+                      style={
                         isSelected
-                          ? 'bg-white dark:bg-zinc-800 border-rose-500 shadow-sm'
-                          : 'bg-white dark:bg-[#1a1a20] border-slate-200/80 dark:border-white/[0.06] hover:bg-slate-100 dark:hover:bg-zinc-800'
+                          ? { borderColor: preset.primary }
+                          : undefined
+                      }
+                      className={`p-3.5 rounded-[22px] border text-left transition-all flex items-center gap-2.5 cursor-pointer m3-expressive-bounce ${
+                        isSelected
+                          ? 'bg-[var(--m3-surface-container-highest)] shadow-xs'
+                          : 'm3-sub-card'
                       }`}
                     >
-                      <div 
-                        className="w-5 h-5 rounded-full shrink-0 shadow-sm ring-2 ring-white/50 dark:ring-white/10"
-                        style={{ backgroundColor: preset.primary }}
-                      />
-                      <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      <div
+                        className="w-7 h-7 rounded-[10px] shrink-0 shadow-xs border border-white/30 flex items-center justify-center"
+                        style={{
+                          background: `linear-gradient(135deg, ${preset.primary}, ${preset.secondary})`
+                        }}
+                      >
+                        {isSelected && <Check size={13} className="text-white stroke-[3]" />}
+                      </div>
+                      <span className="text-xs font-bold text-[var(--m3-on-surface)] truncate">
                         {preset.name}
                       </span>
-                      {isSelected && <Check size={14} className="ml-auto text-rose-600 dark:text-rose-400" />}
                     </button>
                   );
                 })}
@@ -896,107 +976,106 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             {/* Custom Hex Color Picker */}
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#1a1a20] border border-slate-200/80 dark:border-white/[0.06] flex items-center justify-between gap-3">
+            <div className="m3-sub-card p-4 rounded-[22px] flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <input
                   type="color"
-                  value={customAccentHex || '#dc2626'}
+                  value={customAccentHex || '#d81b4a'}
                   onChange={(e) => {
                     setCustomAccentHex(e.target.value);
                     setAccentThemeId('custom');
                   }}
-                  className="w-8 h-8 rounded-xl cursor-pointer border-0 p-0 bg-transparent"
+                  aria-label="Pick custom accent color"
+                  className="w-10 h-10 rounded-[14px] cursor-pointer border border-[var(--m3-outline-variant)] p-0.5 bg-transparent"
                 />
                 <div>
-                  <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                    Custom Accent Color
+                  <span className="text-xs sm:text-sm font-bold text-[var(--m3-on-surface)] block">
+                    Custom dynamic seed color
                   </span>
-                  <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">
-                    {customAccentHex || '#dc2626'}
+                  <span className="text-xs font-mono text-[var(--m3-on-surface-variant)]">
+                    {customAccentHex || '#d81b4a'}
                   </span>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   setAccentThemeId('custom');
                   onShowToast(`Applied custom color: ${customAccentHex}`, 'success');
                 }}
-                className="px-4 py-2 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-xs font-bold rounded-xl cursor-pointer transition-colors shadow-sm"
+                className="m3-filled-btn min-h-[40px] px-4 text-xs cursor-pointer shrink-0"
               >
-                Apply Custom
+                Apply seed
               </button>
             </div>
 
             {/* Janmashtami Special Festival Effect (Active until 6th September 2026) */}
-            <div className="p-4 rounded-2xl bg-gradient-to-br from-[#0c1e36] via-[#111c2a] to-[#1e1509] border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+            <div className="p-4 rounded-[24px] bg-gradient-to-br from-[#0c1e36] via-[#111c2a] to-[#1e1509] border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 m3-elevation-1">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-[16px] bg-amber-500/20 border border-amber-400/30 flex items-center justify-center shrink-0">
                   <MorPankhIcon size={24} />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-bold text-white flex items-center gap-1">
-                      <span>श्रीकृष्ण जन्माष्टमी विशेष</span>
-                      <span>🪈</span>
+                    <span className="font-display text-sm font-extrabold text-white">
+                      श्रीकृष्ण जन्माष्टमी विशेष
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-400/20 text-amber-300 border border-amber-400/30">
-                      Active until 6 Sep 2026
+                    <span className="text-[11px] font-semibold text-amber-300">
+                      · Active until 6 Sep 2026
                     </span>
                   </div>
-                  <span className="text-[11px] text-zinc-300 block mt-0.5">
-                    Divine peacock feathers, golden sparkles & Krishna bhajans
+                  <span className="text-xs text-zinc-300 block mt-0.5">
+                    Peacock feathers, golden sparkles & Krishna bhajans
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const current = localStorage.getItem('aura_janmashtami_particles') !== 'false';
-                    const next = !current;
-                    localStorage.setItem('aura_janmashtami_particles', String(next));
-                    window.dispatchEvent(new Event('storage'));
-                    onShowToast(next ? '✨ Janmashtami particles active' : 'Janmashtami particles paused', 'info');
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition-all cursor-pointer active:scale-95"
-                >
-                  Toggle Particles
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const current = localStorage.getItem('aura_janmashtami_particles') !== 'false';
+                  const next = !current;
+                  localStorage.setItem('aura_janmashtami_particles', String(next));
+                  window.dispatchEvent(new Event('storage'));
+                  onShowToast(next ? 'Janmashtami particles active' : 'Janmashtami particles paused', 'info');
+                }}
+                className="min-h-[40px] px-4 rounded-full text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 transition-all cursor-pointer m3-expressive-bounce self-end sm:self-center shrink-0"
+              >
+                Toggle particles
+              </button>
             </div>
           </section>
         )}
 
         {/* ----------------------------------------------------------------------- */}
-        {/* GROUP: SPEED & NETWORK (M3 Expressive Card)                             */}
+        {/* GROUP: SPEED & NETWORK                                                  */}
         {/* ----------------------------------------------------------------------- */}
         {showNetwork && (
-          <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-5">
-            <div className="flex items-center justify-between border-b border-[var(--m3-outline-variant)] pb-4">
+          <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+            <div className="flex items-center justify-between border-b border-[var(--m3-outline-variant)] pb-4 gap-3">
               <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-[16px] bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300 border border-rose-500/20 flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-[18px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)] flex items-center justify-center shrink-0">
                   <Zap size={20} />
                 </div>
                 <div>
-                  <h2 className="text-base font-black text-slate-900 dark:text-white">
-                    Cloudflare 1.1.1.1 & Network Speed
+                  <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--m3-on-surface)] tracking-tight">
+                    Cloudflare 1.1.1.1 & network speed
                   </h2>
-                  <p className="text-xs text-slate-600 dark:text-zinc-400">
+                  <p className="text-xs text-[var(--m3-on-surface-variant)]">
                     Anycast edge acceleration, low latency & playback engines.
                   </p>
                 </div>
               </div>
-              <span className="px-3 py-1 rounded-[12px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-bold flex items-center gap-1.5 border border-emerald-500/30">
-                <Wifi size={13} />
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
+                <Wifi size={14} />
                 <span>Active</span>
               </span>
             </div>
 
             {/* Playback Engine Selection */}
             <div className="space-y-2.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 block">
-                Streaming Engine
+              <span className="text-xs font-bold text-[var(--m3-on-surface-variant)] block">
+                Streaming engine
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {[
@@ -1007,24 +1086,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   const isSelected = playerEngine === eng.id;
                   return (
                     <button
+                      type="button"
                       key={`engine-btn-${eng.id}`}
                       onClick={() => {
                         onChangePlayerEngine?.(eng.id);
                         onShowToast(`Engine set to ${eng.title}`, 'success');
                       }}
-                      className={`p-3.5 rounded-2xl text-left border transition-all cursor-pointer ${
+                      className={`p-4 rounded-[22px] text-left border transition-all cursor-pointer m3-expressive-bounce ${
                         isSelected
-                          ? 'bg-rose-500/15 border-rose-500 text-rose-600 dark:text-rose-400 shadow-xs'
-                          : 'bg-white dark:bg-[#1a1a20] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                          ? 'bg-[var(--m3-primary-container)] border-[var(--accent-primary)] text-[var(--m3-on-primary-container)]'
+                          : 'm3-sub-card text-[var(--m3-on-surface)]'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-0.5">
-                        <span className="text-xs font-black text-slate-900 dark:text-white">
+                        <span className="font-display text-sm font-extrabold">
                           {eng.title}
                         </span>
-                        {isSelected && <Check size={14} className="text-rose-600 dark:text-rose-400" />}
+                        {isSelected && <Check size={14} className="stroke-[2.75]" />}
                       </div>
-                      <span className="text-[10px] text-slate-500 dark:text-zinc-400 block">
+                      <span className="text-xs opacity-80 block">
                         {eng.desc}
                       </span>
                     </button>
@@ -1034,46 +1114,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             {/* Optional YouTube API Key Drawer */}
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#1a1a20] border border-slate-200/80 dark:border-white/[0.06] space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <Key size={16} className="text-slate-500 dark:text-zinc-400" />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">
-                    Custom YouTube API Key (Optional)
+            <div className="m3-sub-card p-4 rounded-[22px] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Key size={16} className="text-[var(--m3-on-surface-variant)] shrink-0" />
+                  <span className="text-xs sm:text-sm font-bold text-[var(--m3-on-surface)] truncate">
+                    Custom YouTube API key (optional)
                   </span>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setShowApiKeyInput(!showApiKeyInput)}
-                  className="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 rounded-xl cursor-pointer transition-colors"
+                  className="min-h-[36px] px-3.5 text-xs font-bold bg-[var(--m3-surface-container-high)] hover:bg-[var(--m3-primary-container)] hover:text-[var(--m3-on-primary-container)] text-[var(--m3-on-surface)] rounded-full cursor-pointer transition-colors shrink-0"
                 >
                   {showApiKeyInput ? 'Close' : youtubeApiKey ? 'Edit' : 'Configure'}
                 </button>
               </div>
 
               {showApiKeyInput && (
-                <div className="space-y-2.5 pt-3 border-t border-slate-200 dark:border-white/[0.08]">
+                <div className="space-y-2.5 pt-3 border-t border-[var(--m3-outline-variant)]">
                   <div className="relative">
                     <input
                       type={isApiKeyVisible ? 'text' : 'password'}
                       value={tempApiKey}
                       onChange={(e) => setTempApiKey(e.target.value)}
                       placeholder="AIzaSy..."
-                      className="w-full bg-slate-100 dark:bg-zinc-900 text-xs font-mono px-3.5 py-2 pr-9 rounded-xl border border-slate-300 dark:border-zinc-700 text-slate-900 dark:text-white focus:outline-none focus:border-rose-500"
+                      className="w-full h-11 bg-[var(--m3-surface-container-high)] text-xs font-mono px-4 pr-10 rounded-[16px] border border-[var(--m3-outline-variant)] text-[var(--m3-on-surface)] focus:outline-none focus:border-[var(--accent-primary)]"
                     />
                     <button
                       type="button"
                       onClick={() => setIsApiKeyVisible(!isApiKeyVisible)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]"
+                      aria-label="Toggle key visibility"
                     >
-                      {isApiKeyVisible ? <EyeOff size={14} /> : <Eye size={14} />}
+                      {isApiKeyVisible ? <EyeOff size={15} /> : <Eye size={15} />}
                     </button>
                   </div>
                   <div className="flex justify-end">
                     <button
+                      type="button"
                       onClick={handleSaveApiKey}
-                      className="px-4 py-2 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-xs font-bold rounded-xl cursor-pointer shadow-sm"
+                      className="m3-filled-btn min-h-[40px] px-5 text-xs cursor-pointer"
                     >
-                      Save Key
+                      Save key
                     </button>
                   </div>
                 </div>
@@ -1083,40 +1166,48 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         )}
 
         {/* ----------------------------------------------------------------------- */}
-        {/* GROUP: ACCOUNT & CLOUD (M3 Expressive Card)                             */}
+        {/* GROUP: ACCOUNT & CLOUD                                                  */}
         {/* ----------------------------------------------------------------------- */}
         {showAccount && (
-          <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-5">
+          <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-5 space-y-5">
             <div className="flex items-center gap-3.5 border-b border-[var(--m3-outline-variant)] pb-4">
-              <div className="w-10 h-10 rounded-[16px] bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300 border border-rose-500/20 flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-[18px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)] flex items-center justify-center shrink-0">
                 <Cloud size={20} />
               </div>
               <div>
-                <h2 className="text-base font-black text-slate-900 dark:text-white">
-                  Cloud Account & Sync
+                <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--m3-on-surface)] tracking-tight">
+                  Cloud account & sync
                 </h2>
-                <p className="text-xs text-slate-600 dark:text-zinc-400">
+                <p className="text-xs text-[var(--m3-on-surface-variant)]">
                   Synchronize your favorites, playlists, and subscriptions across devices.
                 </p>
               </div>
             </div>
 
             {/* Target YouTube Account Card */}
-            <div className="p-4 rounded-[20px] bg-gradient-to-r from-rose-500/10 via-red-500/5 to-transparent border-[1.5px] border-rose-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-[14px] bg-red-600 text-white flex items-center justify-center font-black text-xs shadow-md shrink-0">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33 2.78 2.78 0 0 0 1.94 2c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.33 29 29 0 0 0-.46-5.33z"/><polygon fill="#e11d48" points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"/></svg>
+            <div className="m3-sub-card p-4 rounded-[24px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div
+                  className="w-11 h-11 rounded-[16px] text-white flex items-center justify-center shadow-sm shrink-0"
+                  style={{ backgroundColor: 'var(--accent-primary)' }}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="white">
+                    <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33 2.78 2.78 0 0 0 1.94 2c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.33 29 29 0 0 0-.46-5.33z" />
+                    <polygon fill="rgba(0,0,0,0.6)" points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" />
+                  </svg>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-bold text-slate-900 dark:text-white">YouTube Sync Account</span>
+                    <span className="font-display text-sm font-extrabold text-[var(--m3-on-surface)]">
+                      YouTube sync account
+                    </span>
                     {user?.email && user.email !== 'bikashjana2005@gmail.com' ? (
-                      <span className="px-2 py-0.5 rounded-lg text-[9px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 font-mono border border-rose-500/20">
-                        {user.email}
+                      <span className="text-xs font-mono font-semibold text-[var(--m3-primary)] truncate">
+                        · {user.email}
                       </span>
                     ) : null}
                   </div>
-                  <span className="text-[11px] text-slate-500 dark:text-zinc-400 block mt-0.5">
+                  <span className="text-xs text-[var(--m3-on-surface-variant)] block mt-0.5">
                     Direct sync for subscriptions, liked songs & playlists
                   </span>
                 </div>
@@ -1124,7 +1215,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenAuthModal && onOpenAuthModal()}
-                className="min-h-[40px] px-4 py-2 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-xs font-bold rounded-[14px] shadow-xs m3-expressive-bounce flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                className="m3-filled-btn min-h-[42px] px-5 text-xs flex items-center justify-center gap-2 shrink-0 cursor-pointer"
               >
                 Connect YouTube
               </button>
@@ -1136,91 +1227,102 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 onClick={() => onSyncYouTubeSubscriptions?.()}
                 disabled={isYouTubeSyncing}
-                className="m3-sub-card p-3.5 rounded-[20px] text-left hover:border-rose-500/40 transition-all cursor-pointer group"
+                className="m3-sub-card m3-expressive-bounce p-4 rounded-[22px] text-left cursor-pointer group"
               >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">Subscriptions</span>
-                  <RefreshCw size={12} className={`text-slate-400 group-hover:text-rose-500 ${isYouTubeSyncing ? 'animate-spin' : ''}`} />
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-[var(--m3-on-surface)]">Subscriptions</span>
+                  <RefreshCw size={13} className={`text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-primary)] ${isYouTubeSyncing ? 'animate-spin' : ''}`} />
                 </div>
-                <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium tabular-nums">
-                  {subscriptionsCount} channels
+                <span className="font-display text-lg font-extrabold text-[var(--m3-on-surface)] tabular-nums block">
+                  {subscriptionsCount}
                 </span>
+                <span className="text-[11px] text-[var(--m3-on-surface-variant)]">channels</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onSyncYouTubeLiked?.()}
                 disabled={isYouTubeSyncing}
-                className="m3-sub-card p-3.5 rounded-[20px] text-left hover:border-rose-500/40 transition-all cursor-pointer group"
+                className="m3-sub-card m3-expressive-bounce p-4 rounded-[22px] text-left cursor-pointer group"
               >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">Liked Videos</span>
-                  <RefreshCw size={12} className={`text-slate-400 group-hover:text-rose-500 ${isYouTubeSyncing ? 'animate-spin' : ''}`} />
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-[var(--m3-on-surface)]">Liked videos</span>
+                  <RefreshCw size={13} className={`text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-primary)] ${isYouTubeSyncing ? 'animate-spin' : ''}`} />
                 </div>
-                <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium tabular-nums">
-                  {favoritesCount} songs
+                <span className="font-display text-lg font-extrabold text-[var(--m3-on-surface)] tabular-nums block">
+                  {favoritesCount}
                 </span>
+                <span className="text-[11px] text-[var(--m3-on-surface-variant)]">tracks</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onSyncYouTubePlaylists?.()}
                 disabled={isYouTubeSyncing}
-                className="m3-sub-card p-3.5 rounded-[20px] text-left hover:border-rose-500/40 transition-all cursor-pointer group"
+                className="m3-sub-card m3-expressive-bounce p-4 rounded-[22px] text-left cursor-pointer group"
               >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">Playlists</span>
-                  <RefreshCw size={12} className={`text-slate-400 group-hover:text-rose-500 ${isYouTubeSyncing ? 'animate-spin' : ''}`} />
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-[var(--m3-on-surface)]">Playlists</span>
+                  <RefreshCw size={13} className={`text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-primary)] ${isYouTubeSyncing ? 'animate-spin' : ''}`} />
                 </div>
-                <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium tabular-nums">
-                  {playlistsCount} lists
+                <span className="font-display text-lg font-extrabold text-[var(--m3-on-surface)] tabular-nums block">
+                  {playlistsCount}
                 </span>
+                <span className="text-[11px] text-[var(--m3-on-surface-variant)]">collections</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onSyncYouTubeHistory?.()}
                 disabled={isYouTubeSyncing}
-                className="m3-sub-card p-3.5 rounded-[20px] text-left hover:border-rose-500/40 transition-all cursor-pointer group"
+                className="m3-sub-card m3-expressive-bounce p-4 rounded-[22px] text-left cursor-pointer group"
               >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">History</span>
-                  <RefreshCw size={12} className={`text-slate-400 group-hover:text-rose-500 ${isYouTubeSyncing ? 'animate-spin' : ''}`} />
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-[var(--m3-on-surface)]">History</span>
+                  <RefreshCw size={13} className={`text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-primary)] ${isYouTubeSyncing ? 'animate-spin' : ''}`} />
                 </div>
-                <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium tabular-nums">
-                  {historyCount} videos
+                <span className="font-display text-lg font-extrabold text-[var(--m3-on-surface)] tabular-nums block">
+                  {historyCount}
                 </span>
+                <span className="text-[11px] text-[var(--m3-on-surface-variant)]">videos</span>
               </button>
             </div>
           </section>
         )}
 
         {/* ----------------------------------------------------------------------- */}
-        {/* GROUP: APP & STORAGE (M3 Expressive Card)                               */}
+        {/* GROUP: GEOTV ULTRA LIVE EPG & 4-DIGIT PIN LOCK                          */}
+        {/* ----------------------------------------------------------------------- */}
+        {showGeoTv && geotv && (
+          <GeoTvSettingsSection geotv={geotv} onShowToast={onShowToast} />
+        )}
+
+        {/* ----------------------------------------------------------------------- */}
+        {/* GROUP: APP & STORAGE                                                    */}
         {/* ----------------------------------------------------------------------- */}
         {showApp && (
-          <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-5">
+          <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-5 space-y-5">
             <div className="flex items-center gap-3.5 border-b border-[var(--m3-outline-variant)] pb-4">
-              <div className="w-10 h-10 rounded-[16px] bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300 border border-rose-500/20 flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-[18px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)] flex items-center justify-center shrink-0">
                 <Smartphone size={20} />
               </div>
               <div>
-                <h2 className="text-base font-black text-slate-900 dark:text-white">
-                  App Storage & Cache
+                <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--m3-on-surface)] tracking-tight">
+                  App storage & cache
                 </h2>
-                <p className="text-xs text-slate-600 dark:text-zinc-400">
+                <p className="text-xs text-[var(--m3-on-surface-variant)]">
                   Local caching and playback history management.
                 </p>
               </div>
             </div>
 
             {/* Clear Storage */}
-            <div className="m3-sub-card p-4 rounded-[20px] flex items-center justify-between gap-3">
+            <div className="m3-sub-card p-4 rounded-[22px] flex items-center justify-between gap-3">
               <div>
-                <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                  Clear Local Cache & History
+                <span className="text-xs sm:text-sm font-bold text-[var(--m3-on-surface)] block">
+                  Clear local cache & history
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                <span className="text-xs text-[var(--m3-on-surface-variant)]">
                   Reset local playback cache without deleting cloud records
                 </span>
               </div>
@@ -1230,14 +1332,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <button
                     type="button"
                     onClick={handleClearCache}
-                    className="min-h-[40px] px-3.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-[14px] cursor-pointer shadow-sm"
+                    className="m3-filled-btn min-h-[40px] px-4 text-xs cursor-pointer"
                   >
                     Confirm
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowResetConfirm(false)}
-                    className="min-h-[40px] px-3.5 m3-sub-card text-slate-700 dark:text-zinc-300 text-xs font-bold rounded-[14px] cursor-pointer"
+                    className="min-h-[40px] px-4 m3-sub-card text-[var(--m3-on-surface)] text-xs font-bold rounded-full cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -1246,9 +1348,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowResetConfirm(true)}
-                  className="min-h-[40px] px-4 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-[14px] transition-all cursor-pointer border border-rose-500/25 shrink-0"
+                  className="m3-tonal-btn min-h-[40px] px-4 text-xs cursor-pointer shrink-0"
                 >
-                  Clear Cache
+                  Clear cache
                 </button>
               )}
             </div>
