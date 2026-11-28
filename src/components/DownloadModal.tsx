@@ -25,12 +25,11 @@ interface QualityOption {
 }
 
 const VIDEO_QUALITIES: QualityOption[] = [
-  { value: '1080p', label: '1080p', desc: 'Full HD • 60fps', estSize: '~42 MB', badge: 'Crisp' },
-  { value: '720p', label: '720p', desc: 'HD Standard', estSize: '~24 MB', badge: 'Popular' },
-  { value: '480p', label: '480p', desc: 'SD Mobile', estSize: '~14 MB' },
-  { value: '360p', label: '360p', desc: 'Standard', estSize: '~9 MB' },
-  { value: '240p', label: '240p', desc: 'Compact', estSize: '~5 MB' },
   { value: '144p', label: '144p', desc: 'Data Saver', estSize: '~3 MB', badge: 'Fastest' },
+  { value: '360p', label: '360p', desc: 'Standard', estSize: '~9 MB' },
+  { value: '480p', label: '480p', desc: 'SD Mobile', estSize: '~14 MB' },
+  { value: '720p', label: '720p', desc: 'HD Standard', estSize: '~24 MB', badge: 'Popular' },
+  { value: '1080p', label: '1080p', desc: 'Full HD • 60fps', estSize: '~42 MB', badge: 'Crisp' },
 ];
 
 const AUDIO_QUALITIES: QualityOption[] = [
@@ -47,13 +46,13 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
   onClose,
   onShowToast,
   audioQuality = '320',
-  videoQuality = '1080p',
+  videoQuality = '144p',
   onSetDefaultVideoQuality,
   onDownloadComplete
 }) => {
   const [format, setFormat] = useState<'mp3' | 'mp4'>('mp4');
   const [quality, setQuality] = useState(() => {
-    return videoQuality || '1080p';
+    return videoQuality || '144p';
   });
   const [progress, setProgress] = useState(0);
   const [downloadSpeed, setDownloadSpeed] = useState('0.0 MB/s');

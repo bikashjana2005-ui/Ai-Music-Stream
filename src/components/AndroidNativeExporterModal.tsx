@@ -26,12 +26,114 @@ export const AndroidNativeExporterModal: React.FC<AndroidNativeExporterModalProp
   onClose,
   onShowToast
 }) => {
-  const [activeTab, setActiveTab] = useState<'install' | 'flutter' | 'kotlin'>('install');
+  const [activeTab, setActiveTab] = useState<'install' | 'flutter' | 'kotlin' | 'media3'>('install');
   const [copiedFile, setCopiedFile] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
   const liveAppUrl = window.location.origin;
+
+  // Media3 Android Code Snippets
+  const media3GradleKts = `// App level build.gradle.kts (Android Jetpack Media3 ExoPlayer)
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+}
+
+android {
+    namespace = "com.aimusicstream.app"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.aimusicstream.app"
+        minSdk = 24
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Android Jetpack Media3 for IPTV-Org Live Streaming
+    implementation("androidx.media3:media3-exoplayer:1.3.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.3.1")
+    implementation("androidx.media3:media3-ui:1.3.1")
+    implementation("androidx.media3:media3-session:1.3.1")
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+}`;
+
+  const media3MainActivityKt = `package com.aimusicstream.app
+
+import android.os.Bundle
+import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+
+class LiveTvMedia3Activity : AppCompatActivity() {
+    private var player: ExoPlayer? = null
+    private lateinit var playerView: PlayerView
+
+    // Star Jalsha HD Live Stream from IPTV-Org
+    private val liveStreamUrl = "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/StarJalsha.m3u8"
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_live_tv)
+        playerView = findViewById(R.id.player_view)
+        initializeMedia3Player()
+    }
+
+    private fun initializeMedia3Player() {
+        player = ExoPlayer.Builder(this)
+            .setSeekBackIncrementMs(5000)
+            .setSeekForwardIncrementMs(5000)
+            .build()
+            .also { exoPlayer ->
+                playerView.player = exoPlayer
+                playerView.keepScreenOn = true // Keep Screen Awake during TV Telecast
+
+                val mediaItem = MediaItem.Builder()
+                    .setUri(liveStreamUrl)
+                    .setMimeType(MimeTypes.APPLICATION_M3U8)
+                    .setLiveConfiguration(
+                        MediaItem.LiveConfiguration.Builder()
+                            .setMaxPlaybackSpeed(1.05f)
+                            .setMinPlaybackSpeed(0.95f)
+                            .setTargetOffsetMs(2000) // 2-second ultra-low latency live edge
+                            .build()
+                    )
+                    .build()
+
+                exoPlayer.setMediaItem(mediaItem)
+                exoPlayer.playWhenReady = true
+                exoPlayer.prepare()
+            }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        player?.play()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        player?.pause()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        player?.release()
+        player = null
+    }
+}`;
 
   // Flutter Code Snippets preconfigured with live URL
   const flutterPubspec = `name: ai_music_stream
@@ -284,6 +386,17 @@ class MainActivity : AppCompatActivity() {
               <FileCode size={15} />
               Android Studio (Kotlin)
             </button>
+            <button
+              onClick={() => setActiveTab('media3')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+                activeTab === 'media3'
+                  ? 'bg-emerald-600 text-white shadow-md'
+                  : 'bg-slate-800/60 text-slate-400 hover:text-white'
+              }`}
+            >
+              <Smartphone size={15} />
+              Media3 Jetpack (IPTV)
+            </button>
           </div>
 
           {/* Tab Content Body */}
@@ -417,6 +530,52 @@ class MainActivity : AppCompatActivity() {
                     </button>
                   </div>
                   <pre className="p-4 text-[11px] font-mono text-slate-300 overflow-x-auto max-h-40">{androidManifestXml}</pre>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'media3' && (
+              <div className="space-y-4">
+                <div className="p-4 bg-gradient-to-r from-emerald-950/60 to-teal-950/60 border border-emerald-500/30 rounded-2xl">
+                  <div className="flex items-center gap-2 text-emerald-300 font-bold text-sm mb-1">
+                    <Smartphone size={18} /> Android Jetpack Media3 (ExoPlayer 1.3.1)
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed mb-2">
+                    Native Android Media3 provides low-latency live HLS streaming, <code>PlayerView.keepScreenOn = true</code>, and background media playback session for IPTV-Org live channels.
+                  </p>
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                    Live HLS + Low-Latency Chunk Buffering + MediaSession
+                  </span>
+                </div>
+
+                {/* Media3 build.gradle.kts */}
+                <div className="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden">
+                  <div className="bg-slate-900 px-4 py-2 border-b border-slate-800 flex items-center justify-between">
+                    <span className="text-xs font-mono text-emerald-300 font-bold">build.gradle.kts (Module :app)</span>
+                    <button
+                      onClick={() => copyText(media3GradleKts, 'build.gradle.kts')}
+                      className="text-xs text-slate-400 hover:text-white flex items-center gap-1 font-sans cursor-pointer"
+                    >
+                      {copiedFile === 'build.gradle.kts' ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                      <span>{copiedFile === 'build.gradle.kts' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                  <pre className="p-4 text-[11px] font-mono text-slate-300 overflow-x-auto max-h-48">{media3GradleKts}</pre>
+                </div>
+
+                {/* LiveTvMedia3Activity.kt */}
+                <div className="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden">
+                  <div className="bg-slate-900 px-4 py-2 border-b border-slate-800 flex items-center justify-between">
+                    <span className="text-xs font-mono text-emerald-300 font-bold">LiveTvMedia3Activity.kt</span>
+                    <button
+                      onClick={() => copyText(media3MainActivityKt, 'LiveTvMedia3Activity.kt')}
+                      className="text-xs text-slate-400 hover:text-white flex items-center gap-1 font-sans cursor-pointer"
+                    >
+                      {copiedFile === 'LiveTvMedia3Activity.kt' ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                      <span>{copiedFile === 'LiveTvMedia3Activity.kt' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                  <pre className="p-4 text-[11px] font-mono text-slate-300 overflow-x-auto max-h-56">{media3MainActivityKt}</pre>
                 </div>
               </div>
             )}

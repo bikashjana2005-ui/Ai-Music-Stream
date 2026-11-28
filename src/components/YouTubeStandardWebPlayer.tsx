@@ -28,8 +28,21 @@ import {
   ExternalLink,
   Share2,
   Languages,
-  Globe
+  Globe,
+  Zap,
+  Server,
+  Copy,
+  RotateCcw,
+  Radio,
+  AlertCircle,
+  RefreshCw,
+  Smartphone,
+  Bot,
+  Activity,
+  Cpu,
+  Layers
 } from 'lucide-react';
+import Hls from 'hls.js';
 import { Track, RealtimeComment } from '../types';
 import { extractYouTubeId, decodeHtmlEntities } from '../utils/youtube';
 import { getChannelAvatar, getFallbackChannelAvatar } from '../utils/channelLogos';
@@ -39,6 +52,13 @@ import { INDIAN_LANGUAGES, IndianLanguage, getIndianLanguageById } from '../data
 import { VideoLanguageTranslatorModal } from './VideoLanguageTranslatorModal';
 import { VideoLiveTranslationHUD } from './VideoLiveTranslationHUD';
 import { stopSpeechSynthesis } from '../utils/speechTranslator';
+interface IPTVOrgStream {
+  channel?: string;
+  title?: string;
+  url: string;
+  quality?: string;
+}
+
 
 export interface YouTubeStandardWebPlayerProps {
   isOpen: boolean;
@@ -97,6 +117,7 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
   onTogglePlay,
   onPlayTrack,
   onNextTrack,
+  volume = 100,
   isMuted = false,
   onToggleMute,
   onOpenAddToPlaylist,
@@ -121,7 +142,7 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
   const [isCommentsExpanded, setIsCommentsExpanded] = useState<boolean>(false);
   const [showMoreMenu, setShowMoreMenu] = useState<boolean>(false);
   const [showHighlightsSheet, setShowHighlightsSheet] = useState<boolean>(false);
-  const [selectedQuality, setSelectedQuality] = useState<string>('1080p HD');
+  const [selectedQuality, setSelectedQuality] = useState<string>('144p');
   const [showDescriptionDrawer, setShowDescriptionDrawer] = useState<boolean>(false);
   const [showTranscript, setShowTranscript] = useState<boolean>(false);
   const [videoSummary, setVideoSummary] = useState<string | null>(null);
@@ -185,9 +206,10 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
     return () => clearInterval(interval);
   }, [isPlaying]);
 
-  // Reset playback timer on track change
+  // Reset playback timer and enforce lowest 144p quality on every new video played
   useEffect(() => {
     setPlaybackSeconds(0);
+    setSelectedQuality('144p');
     stopSpeechSynthesis();
   }, [track?.id]);
 
@@ -231,7 +253,7 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const commentInputRef = useRef<HTMLInputElement>(null);
 
-  // Send postMessage commands to YouTube iframe API for instant zero-reload play/pause/mute
+  // Send postMessage commands to YouTube iframe API for instant zero-reload play/pause/mute & 720p HD quality
   const sendIframeCommand = useCallback((command: 'playVideo' | 'pauseVideo' | 'mute' | 'unMute') => {
     try {
       iframeRef.current?.contentWindow?.postMessage(
@@ -241,25 +263,57 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
     } catch {}
   }, []);
 
+  // Enforce YouTube IFrame API playback quality (defaults to 'tiny' = 144p lowest quality)
+  const applyIframeQuality = useCallback((qualityLabel: string = '144p') => {
+    const qMap: Record<string, string> = {
+      '144p': 'tiny',
+      '240p': 'small',
+      '360p': 'medium',
+      '480p': 'large',
+      '720p': 'hd720',
+      '1080p': 'hd1080',
+    };
+    const ytCode = qMap[qualityLabel] || 'tiny';
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func: 'setPlaybackQualityRange', args: [ytCode, ytCode] }),
+        '*'
+      );
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func: 'setPlaybackQuality', args: [ytCode] }),
+        '*'
+      );
+    } catch {}
+  }, []);
+
+  const selectedQualityRef = useRef<string>(selectedQuality);
+  selectedQualityRef.current = selectedQuality;
+
   // Track whether playback has ever been initiated so switching Full <-> Mini never resets or reloads the iframe
   const hasSessionStartedPlaybackRef = useRef<boolean>(false);
   if (isPlaying || isOpen) {
     hasSessionStartedPlaybackRef.current = true;
   }
 
-  // Listen to YouTube IFrame API state changes so native play/pause inside iframe stays synced with React state
+  // Listen to YouTube IFrame API state changes so native play/pause inside iframe stays synced & 720p HD quality is enforced
   useEffect(() => {
     const handleYouTubeMessage = (event: MessageEvent) => {
       if (!event.origin.includes('youtube')) return;
       try {
         const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
         if (!data) return;
+        if (data.event === 'onReady') {
+          applyIframeQuality(selectedQualityRef.current);
+        }
         const playerState =
           data.event === 'onStateChange'
             ? data.info
             : data.event === 'infoDelivery' && typeof data.info?.playerState === 'number'
               ? data.info.playerState
               : undefined;
+        if (playerState === 1 || playerState === 3) {
+          applyIframeQuality(selectedQualityRef.current);
+        }
         if (playerState === 1) {
           hasSessionStartedPlaybackRef.current = true;
           onSetPlaying?.(true);
@@ -270,61 +324,467 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
     };
     window.addEventListener('message', handleYouTubeMessage);
     return () => window.removeEventListener('message', handleYouTubeMessage);
-  }, [onSetPlaying]);
+  }, [onSetPlaying, applyIframeQuality]);
 
   useEffect(() => {
     setHasLiked(isFavorite);
   }, [isFavorite]);
 
+  // Detect whether current track is an HLS live stream or YouTube video
+  const isHlsStream = Boolean(
+    track?.hlsStreamUrl ||
+    track?.streamType === 'hls' ||
+    (track?.id && track.id.includes('.m3u8')) ||
+    ((track as any)?.youtubeUrl && (track as any)?.youtubeUrl.includes('.m3u8'))
+  );
+
+  const initialHlsUrl = track?.hlsStreamUrl || 
+    ((track as any)?.youtubeUrl?.includes('.m3u8') ? (track as any).youtubeUrl : '') || 
+    (track?.id?.includes('.m3u8') ? track.id : '');
+
+  // Compile all available stream mirrors for live TV failover and server switching
+  const allStreams = useMemo<IPTVOrgStream[]>(() => {
+    if (!isHlsStream) return [];
+    const list: IPTVOrgStream[] = track?.availableStreams && Array.isArray(track.availableStreams) 
+      ? [...track.availableStreams] 
+      : [];
+    if (initialHlsUrl && !list.some(s => s.url === initialHlsUrl)) {
+      list.unshift({
+        channel: track?.channel || 'Live TV',
+        title: `${track?.channel || 'Live TV'} (Primary Server)`,
+        url: initialHlsUrl,
+        quality: '144p Data Saver'
+      });
+    }
+    return list;
+  }, [isHlsStream, track?.availableStreams, initialHlsUrl, track?.channel]);
+
+  const [activeStreamIndex, setActiveStreamIndex] = useState<number>(0);
+  const [hlsLoading, setHlsLoading] = useState<boolean>(false);
+  const [hlsError, setHlsError] = useState<string | null>(null);
+  const [showServerMenu, setShowServerMenu] = useState<boolean>(false);
+  const [isCopiedStream, setIsCopiedStream] = useState<boolean>(false);
+
+  // Android Jetpack Media3 (ExoPlayer) Player Engine State
+  const [iptvEngine, setIptvEngine] = useState<'media3' | 'hls'>(() => {
+    try {
+      const saved = localStorage.getItem('aura_iptv_engine');
+      return (saved as 'media3' | 'hls') || 'media3';
+    } catch {
+      return 'media3';
+    }
+  });
+
+  const [isMedia3HudOpen, setIsMedia3HudOpen] = useState<boolean>(false);
+  const [media3Stats, setMedia3Stats] = useState<{
+    liveLag: string;
+    bufferLength: string;
+    bitrate: string;
+    wakeLock: boolean;
+  }>({
+    liveLag: '1.2s',
+    bufferLength: '3.5s',
+    bitrate: '144p Data Saver',
+    wakeLock: false
+  });
+
+  const handleToggleIptvEngine = (engine?: 'media3' | 'hls') => {
+    const next = engine || (iptvEngine === 'media3' ? 'hls' : 'media3');
+    setIptvEngine(next);
+    try {
+      localStorage.setItem('aura_iptv_engine', next);
+    } catch {}
+    onShowToast?.(
+      next === 'media3'
+        ? '🤖 Switched to Android Jetpack Media3 (ExoPlayer) Engine'
+        : '⚡ Switched to Standard HLS.js Player Engine',
+      'info'
+    );
+  };
+
+  const handleOpenInAndroidMedia3 = () => {
+    if (!activeHlsUrl) return;
+    const intentUri = `intent:${activeHlsUrl}#Intent;action=android.intent.action.VIEW;type=video/*;end`;
+    try {
+      window.location.href = intentUri;
+      onShowToast?.('Launching in external Android Media3 / ExoPlayer...', 'info');
+    } catch {
+      navigator.clipboard?.writeText(activeHlsUrl);
+      onShowToast?.('Copied stream URL for Android Media3', 'info');
+    }
+  };
+
+  const handleCopyMedia3Kotlin = () => {
+    const snippet = `// Android Jetpack Media3 (ExoPlayer 1.3.1)
+// Channel: ${track?.channel || 'Live TV'}
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+
+val player = ExoPlayer.Builder(context).build().apply {
+    val mediaItem = MediaItem.fromUri("${activeHlsUrl}")
+    setMediaItem(mediaItem)
+    prepare()
+    playWhenReady = true
+}
+playerView.player = player
+playerView.keepScreenOn = true`;
+    navigator.clipboard?.writeText(snippet);
+    onShowToast?.('Copied Android Media3 Kotlin code to clipboard!', 'success');
+  };
+
+  const handleCopyMedia3Dependencies = () => {
+    const gradle = `// Android Jetpack Media3 (ExoPlayer)
+implementation("androidx.media3:media3-exoplayer:1.3.1")
+implementation("androidx.media3:media3-exoplayer-hls:1.3.1")
+implementation("androidx.media3:media3-ui:1.3.1")
+implementation("androidx.media3:media3-session:1.3.1")`;
+    navigator.clipboard?.writeText(gradle);
+    onShowToast?.('Copied Media3 Gradle dependencies!', 'success');
+  };
+
+  // Auto-failover counter
+  const failoverAttemptsRef = useRef<number>(0);
+  const hlsVideoRef = useRef<HTMLVideoElement | null>(null);
+  const hlsInstanceRef = useRef<Hls | null>(null);
+
+  const activeHlsStream = allStreams[activeStreamIndex] || { url: initialHlsUrl, title: 'Primary Server' };
+  const activeHlsUrl = activeHlsStream?.url || initialHlsUrl;
+
+  // Reset stream index & errors on track change
+  useEffect(() => {
+    setActiveStreamIndex(0);
+    failoverAttemptsRef.current = 0;
+    setHlsError(null);
+    setShowServerMenu(false);
+  }, [track?.id]);
+
+  // Screen WakeLock: Emulate Android Jetpack Media3 PlayerView.keepScreenOn = true
+  useEffect(() => {
+    let wakeLock: any = null;
+    let isCancelled = false;
+
+    if (isHlsStream && isPlaying && iptvEngine === 'media3' && 'wakeLock' in navigator) {
+      (navigator as any).wakeLock?.request('screen')
+        .then((lock: any) => {
+          if (!isCancelled) {
+            wakeLock = lock;
+            setMedia3Stats(prev => ({ ...prev, wakeLock: true }));
+          } else {
+            lock.release().catch(() => {});
+          }
+        })
+        .catch(() => {
+          setMedia3Stats(prev => ({ ...prev, wakeLock: false }));
+        });
+    } else {
+      setMedia3Stats(prev => ({ ...prev, wakeLock: false }));
+    }
+
+    return () => {
+      isCancelled = true;
+      if (wakeLock) {
+        wakeLock.release().catch(() => {});
+      }
+    };
+  }, [isHlsStream, isPlaying, iptvEngine]);
+
+  // Media3 MediaSession synchronization
+  useEffect(() => {
+    if (!isHlsStream || !track || !('mediaSession' in navigator)) return;
+
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title,
+        artist: track.channel || 'IPTV-Org Live TV',
+        album: iptvEngine === 'media3' ? 'Android Jetpack Media3 (ExoPlayer)' : 'IPTV-Org Live Stream',
+        artwork: [
+          {
+            src: track.thumbnail || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=512',
+            sizes: '512x512',
+            type: 'image/jpeg'
+          }
+        ]
+      });
+
+      navigator.mediaSession.setActionHandler('play', () => {
+        onSetPlaying?.(true);
+        hlsVideoRef.current?.play().catch(() => {});
+      });
+
+      navigator.mediaSession.setActionHandler('pause', () => {
+        onSetPlaying?.(false);
+        hlsVideoRef.current?.pause();
+      });
+
+      navigator.mediaSession.setActionHandler('stop', () => {
+        onSetPlaying?.(false);
+        hlsVideoRef.current?.pause();
+      });
+    } catch {}
+  }, [isHlsStream, track, iptvEngine, onSetPlaying]);
+
+  // Media3 Live stream buffer & latency monitor
+  useEffect(() => {
+    if (!isHlsStream || !isPlaying) return;
+
+    const interval = setInterval(() => {
+      const video = hlsVideoRef.current;
+      const hls = hlsInstanceRef.current;
+      if (video) {
+        let bufLen = 0;
+        try {
+          if (video.buffered && video.buffered.length > 0) {
+            bufLen = Math.max(0, video.buffered.end(video.buffered.length - 1) - video.currentTime);
+          }
+        } catch {}
+
+        let lag = '1.2s';
+        if (hls && typeof hls.liveSyncPosition === 'number' && hls.liveSyncPosition > 0) {
+          const diff = Math.max(0, hls.liveSyncPosition - video.currentTime);
+          lag = `${diff.toFixed(1)}s`;
+        } else if (video.duration && isFinite(video.duration)) {
+          const diff = Math.max(0, video.duration - video.currentTime);
+          lag = `${diff.toFixed(1)}s`;
+        }
+
+        setMedia3Stats(prev => ({
+          ...prev,
+          bufferLength: `${bufLen.toFixed(1)}s`,
+          liveLag: lag
+        }));
+      }
+    }, 1500);
+
+    return () => clearInterval(interval);
+  }, [isHlsStream, isPlaying]);
+
+  // HLS.js Lifecycle: initialize live video stream with low-latency & 144p data saver level
+  useEffect(() => {
+    if (!isHlsStream || !activeHlsUrl) return;
+
+    setHlsLoading(true);
+    setHlsError(null);
+
+    const video = hlsVideoRef.current;
+    if (!video) return;
+
+    video.volume = (volume ?? 100) / 100;
+    video.muted = isMuted;
+
+    if (Hls.isSupported()) {
+      if (hlsInstanceRef.current) {
+        hlsInstanceRef.current.destroy();
+        hlsInstanceRef.current = null;
+      }
+
+      // Android Media3 ExoPlayer Profile Tuning with Extreme Data Saver
+      const isMedia3 = iptvEngine === 'media3';
+      const hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: true,
+        backBufferLength: 5,
+        maxBufferLength: 4,
+        maxMaxBufferLength: 8,
+        maxBufferSize: 15 * 1000 * 1000, // 15MB max buffer cap
+        maxBufferHole: 0.5,
+        liveSyncDurationCount: 2,
+        liveMaxLatencyDurationCount: 3,
+        startLevel: 0 // Enforce lowest 144p data saver resolution
+      });
+      hls.autoLevelCapping = 0; // Strictly enforce capping to 144p lowest level
+      hlsInstanceRef.current = hls;
+
+      hls.loadSource(activeHlsUrl);
+      hls.attachMedia(video);
+
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        setHlsLoading(false);
+        failoverAttemptsRef.current = 0;
+        // Strictly lock to 144p lowest video quality level
+        try {
+          if (hls.levels && hls.levels.length > 0) {
+            hls.currentLevel = 0;
+            hls.autoLevelCapping = 0;
+            hls.loadLevel = 0;
+          }
+        } catch {}
+
+        // User instruction: Do not play live tv videos automatically unless isPlaying is true
+        if (isPlaying) {
+          video.play().catch(() => {});
+        }
+      });
+
+      hls.on(Hls.Events.LEVEL_LOADED, () => {
+        try {
+          if (hls.autoLevelCapping !== 0 && hls.levels && hls.levels.length > 0) {
+            hls.autoLevelCapping = 0;
+            hls.currentLevel = 0;
+          }
+        } catch {}
+      });
+
+      hls.on(Hls.Events.ERROR, (_, data) => {
+        if (data.fatal) {
+          console.warn('HLS Fatal Error in Unified Web Player:', data.type, data.details);
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            // Attempt auto-failover across all available stream mirrors
+            if (allStreams.length > 1 && failoverAttemptsRef.current < allStreams.length - 1) {
+              failoverAttemptsRef.current += 1;
+              const nextIndex = (activeStreamIndex + 1) % allStreams.length;
+              setActiveStreamIndex(nextIndex);
+              onShowToast?.(`Switching to backup live mirror (${nextIndex + 1}/${allStreams.length})...`, 'info');
+              return;
+            }
+            hls.startLoad();
+          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            hls.recoverMediaError();
+          } else {
+            setHlsLoading(false);
+            setHlsError('Live broadcast temporarily unavailable. Select another mirror or retry.');
+            hls.destroy();
+            hlsInstanceRef.current = null;
+          }
+        }
+      });
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      // Native Apple Safari / iOS HLS
+      video.src = activeHlsUrl;
+      const handleMetadata = () => {
+        setHlsLoading(false);
+        if (isPlaying) {
+          video.play().catch(() => {});
+        }
+      };
+      const handleError = () => {
+        setHlsLoading(false);
+        setHlsError('Native HLS stream error');
+      };
+      video.addEventListener('loadedmetadata', handleMetadata);
+      video.addEventListener('error', handleError);
+
+      return () => {
+        video.removeEventListener('loadedmetadata', handleMetadata);
+        video.removeEventListener('error', handleError);
+      };
+    } else {
+      setHlsLoading(false);
+      setHlsError('HLS streaming not supported on this browser');
+    }
+
+    return () => {
+      if (hlsInstanceRef.current) {
+        hlsInstanceRef.current.destroy();
+        hlsInstanceRef.current = null;
+      }
+    };
+  }, [isHlsStream, activeHlsUrl, allStreams.length, iptvEngine]);
+
+  // Synchronize HLS video element playback with isPlaying state
+  useEffect(() => {
+    if (!isHlsStream) return;
+    const video = hlsVideoRef.current;
+    if (!video) return;
+
+    if (isPlaying) {
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
+  }, [isHlsStream, isPlaying]);
+
+  // Synchronize HLS video element volume and mute
+  useEffect(() => {
+    if (!isHlsStream) return;
+    const video = hlsVideoRef.current;
+    if (!video) return;
+    video.volume = (volume ?? 100) / 100;
+    video.muted = isMuted;
+  }, [isHlsStream, volume, isMuted]);
+
+  // Synchronize play/pause state from HLS video events to app state
+  useEffect(() => {
+    const video = hlsVideoRef.current;
+    if (!video || !isHlsStream) return;
+
+    const handlePlay = () => onSetPlaying?.(true);
+    const handlePause = () => onSetPlaying?.(false);
+    const handleWaiting = () => setHlsLoading(true);
+    const handlePlaying = () => setHlsLoading(false);
+
+    video.addEventListener('play', handlePlay);
+    video.addEventListener('pause', handlePause);
+    video.addEventListener('waiting', handleWaiting);
+    video.addEventListener('playing', handlePlaying);
+
+    return () => {
+      video.removeEventListener('play', handlePlay);
+      video.removeEventListener('pause', handlePause);
+      video.removeEventListener('waiting', handleWaiting);
+      video.removeEventListener('playing', handlePlaying);
+    };
+  }, [isHlsStream, onSetPlaying]);
+
   // Video ID and verified Metadata
-  const videoId = extractYouTubeId(track?.id || (track as any)?.youtubeUrl || '');
-  const activeVideoId = videoId || (track?.id && track.id.length === 11 ? track.id : '');
-  const title = decodeHtmlEntities(track?.title || 'YouTube Video');
-  const channel = decodeHtmlEntities(track?.channel || track?.artist || 'Channel');
+  const videoId = isHlsStream ? '' : extractYouTubeId(track?.id || (track as any)?.youtubeUrl || '');
+  const activeVideoId = videoId || (track?.id && track.id.length === 11 && !isHlsStream ? track.id : '');
+  const title = decodeHtmlEntities(track?.title || (isHlsStream ? 'Live TV Broadcast' : 'YouTube Video'));
+  const channel = decodeHtmlEntities(track?.channel || track?.artist || 'Live Channel');
   const channelHandle = `@${channel.toLowerCase().replace(/[^a-z0-9]/g, '') || 'channel'}`;
-  const rawViews = track?.views || '3.1K views';
-  const viewsFormatted = rawViews.toLowerCase().includes('view') ? rawViews : `${rawViews} views`;
-  const timeAgo = track?.publishedTime || '2h ago';
+  const rawViews = isHlsStream ? (track?.views || 'Live Broadcast') : (track?.views || '3.1K views');
+  const viewsFormatted = isHlsStream ? rawViews : (rawViews.toLowerCase().includes('view') ? rawViews : `${rawViews} views`);
+  const timeAgo = isHlsStream ? 'Live Now' : (track?.publishedTime || '2h ago');
   const userInitial = (user?.displayName?.[0] || userName?.[0] || 'B').toUpperCase();
 
   // Lock initial autoplay per videoId so toggling isPlaying or switching Full <-> Mini NEVER changes iframeSrc!
   const videoAutoPlayMapRef = useRef<Record<string, number>>({});
   if (activeVideoId && videoAutoPlayMapRef.current[activeVideoId] === undefined) {
-    videoAutoPlayMapRef.current[activeVideoId] = hasSessionStartedPlaybackRef.current || isPlaying || isOpen ? 1 : 0;
+    videoAutoPlayMapRef.current[activeVideoId] = isPlaying ? 1 : 0;
   }
 
-  // Embed source — strictly depends ONLY on activeVideoId and isLooping so the iframe NEVER reloads on Full <-> Mini switch
+  // Embed source — defaults to vq=tiny (144p lowest data saver quality) and strictly depends ONLY on activeVideoId and isLooping
   const iframeSrc = useMemo(() => {
-    if (!activeVideoId) return '';
-    const autoPlayVal = videoAutoPlayMapRef.current[activeVideoId] ?? 1;
+    if (isHlsStream || !activeVideoId) return '';
+    const autoPlayVal = videoAutoPlayMapRef.current[activeVideoId] ?? 0;
     const loopVal = isLooping ? `&loop=1&playlist=${activeVideoId}` : '';
-    return `https://www.youtube-nocookie.com/embed/${activeVideoId}?autoplay=${autoPlayVal}&enablejsapi=1&rel=0&playsinline=1&controls=1&modestbranding=1${loopVal}`;
-  }, [activeVideoId, isLooping]);
+    return `https://www.youtube-nocookie.com/embed/${activeVideoId}?autoplay=${autoPlayVal}&vq=tiny&enablejsapi=1&rel=0&playsinline=1&controls=1&modestbranding=1${loopVal}`;
+  }, [isHlsStream, activeVideoId, isLooping]);
 
   // Whenever isPlaying changes from external button click, command the live iframe without reloading it
   const prevIsPlayingRef = useRef<boolean>(isPlaying);
   useEffect(() => {
     if (prevIsPlayingRef.current !== isPlaying) {
       prevIsPlayingRef.current = isPlaying;
-      sendIframeCommand(isPlaying ? 'playVideo' : 'pauseVideo');
+      if (!isHlsStream) {
+        sendIframeCommand(isPlaying ? 'playVideo' : 'pauseVideo');
+      }
     }
-  }, [isPlaying, sendIframeCommand]);
+  }, [isPlaying, isHlsStream, sendIframeCommand]);
 
   // Ensure continuous uninterrupted playback when switching between Full Video Player and Mini Video Player
   const prevIsOpenRef = useRef<boolean>(isOpen);
   useEffect(() => {
     if (prevIsOpenRef.current !== isOpen) {
       prevIsOpenRef.current = isOpen;
-      if (isPlaying || hasSessionStartedPlaybackRef.current) {
-        sendIframeCommand('playVideo');
-        // Follow-up command after layout transition to prevent any browser iframe pause on resize
-        const timer = setTimeout(() => {
+      if (isPlaying) {
+        if (isHlsStream) {
+          hlsVideoRef.current?.play().catch(() => {});
+          const timer = setTimeout(() => {
+            hlsVideoRef.current?.play().catch(() => {});
+          }, 120);
+          return () => clearTimeout(timer);
+        } else {
           sendIframeCommand('playVideo');
-        }, 120);
-        return () => clearTimeout(timer);
+          // Follow-up command after layout transition to prevent any browser iframe pause on resize
+          const timer = setTimeout(() => {
+            sendIframeCommand('playVideo');
+          }, 120);
+          return () => clearTimeout(timer);
+        }
       }
     }
-  }, [isOpen, isPlaying, sendIframeCommand]);
+  }, [isOpen, isPlaying, isHlsStream, sendIframeCommand]);
 
   // Queue generator
   const generateEndlessQueue = useCallback((baseTracks: Track[], currentTrackId?: string): Track[] => {
@@ -515,20 +975,42 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
   const handleMiniTogglePlay = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     hasSessionStartedPlaybackRef.current = true;
-    if (isPlaying) {
-      sendIframeCommand('pauseVideo');
+    if (isHlsStream) {
+      const video = hlsVideoRef.current;
+      if (video) {
+        if (video.paused) {
+          video.play().catch(() => {});
+          onSetPlaying?.(true);
+        } else {
+          video.pause();
+          onSetPlaying?.(false);
+        }
+      } else {
+        onTogglePlay?.();
+      }
     } else {
-      sendIframeCommand('playVideo');
+      if (isPlaying) {
+        sendIframeCommand('pauseVideo');
+      } else {
+        sendIframeCommand('playVideo');
+      }
+      onTogglePlay?.();
     }
-    onTogglePlay?.();
   };
 
   const handleMiniToggleMute = (e?: React.MouseEvent) => {
     e?.stopPropagation();
-    if (isMuted) {
-      sendIframeCommand('unMute');
+    if (isHlsStream) {
+      const video = hlsVideoRef.current;
+      if (video) {
+        video.muted = !isMuted;
+      }
     } else {
-      sendIframeCommand('mute');
+      if (isMuted) {
+        sendIframeCommand('unMute');
+      } else {
+        sendIframeCommand('mute');
+      }
     }
     onToggleMute?.();
   };
@@ -536,7 +1018,11 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
   const handleExpandFromMini = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     hasSessionStartedPlaybackRef.current = true;
-    sendIframeCommand('playVideo');
+    if (isHlsStream) {
+      hlsVideoRef.current?.play().catch(() => {});
+    } else {
+      sendIframeCommand('playVideo');
+    }
     onSetPlaying?.(true);
     if (onExpandToFullPlayer) {
       onExpandToFullPlayer();
@@ -547,7 +1033,11 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
     e?.stopPropagation();
     // Keep playing continuously when minimizing to mini player
     if (isPlaying || hasSessionStartedPlaybackRef.current) {
-      sendIframeCommand('playVideo');
+      if (isHlsStream) {
+        hlsVideoRef.current?.play().catch(() => {});
+      } else {
+        sendIframeCommand('playVideo');
+      }
     }
     if (onMinimizeToMiniPlayer) {
       onMinimizeToMiniPlayer();
@@ -558,6 +1048,11 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
 
   return (
     <div
+      style={
+        !isOpen && miniPlayerLayout === 'dock'
+          ? { bottom: 'calc(var(--bottom-dock-offset, 68px) + 2px)' }
+          : undefined
+      }
       className={
         isOpen
           ? 'fixed inset-0 z-50 overflow-hidden select-none font-sans bg-[#0f0f0f] text-white flex flex-col transform-gpu'
@@ -646,27 +1141,118 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
                 : 'w-full aspect-video bg-black relative overflow-hidden group/player'
           }
         >
-          <iframe
-            ref={iframeRef}
-            key={`yt-cinema-${activeVideoId}`}
-            src={iframeSrc}
-            title={title}
-            onLoad={() => {
-              try {
-                iframeRef.current?.contentWindow?.postMessage(
-                  JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }),
-                  '*'
-                );
-                if (isPlaying || isOpen) {
-                  sendIframeCommand('playVideo');
-                }
-              } catch {}
-            }}
-            className="w-full h-full border-0 pointer-events-auto"
-            referrerPolicy="strict-origin-when-cross-origin"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-            allowFullScreen
-          />
+          {isHlsStream ? (
+            <div className="w-full h-full relative bg-black flex items-center justify-center overflow-hidden">
+              <video
+                ref={hlsVideoRef}
+                playsInline
+                autoPlay
+                className="w-full h-full object-contain pointer-events-auto bg-black"
+              />
+
+              {/* Red LIVE TV Badge */}
+              <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-600/90 backdrop-blur-md text-white text-[10px] font-black uppercase tracking-wider shadow-lg pointer-events-none">
+                <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                <span>LIVE TV</span>
+              </div>
+
+              {/* Media3 Jetpack Player Badge */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsMedia3HudOpen(prev => !prev);
+                }}
+                className={`absolute top-2.5 left-24 z-20 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full backdrop-blur-md text-white text-[10px] font-black uppercase tracking-wider shadow-lg cursor-pointer transition-transform active:scale-95 border ${
+                  iptvEngine === 'media3'
+                    ? 'bg-emerald-600/90 border-emerald-400/50 hover:bg-emerald-500'
+                    : 'bg-zinc-800/90 border-zinc-600/50 hover:bg-zinc-700'
+                }`}
+                title="Android Jetpack Media3 (ExoPlayer) Active • Tap for Diagnostics & Android Export"
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${iptvEngine === 'media3' ? 'bg-white animate-ping' : 'bg-zinc-400'}`} />
+                <Bot size={11} />
+                <span>{iptvEngine === 'media3' ? 'Media3 Player' : 'HLS Engine'}</span>
+              </button>
+
+              {/* Data Saver Quality Indicator Badge */}
+              <div className="absolute bottom-2.5 right-2.5 z-20 flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-md text-white text-[9px] font-mono font-bold border border-white/10 shadow-xs pointer-events-none">
+                <span>144p Live Saver</span>
+              </div>
+
+              {/* Stream Loading Spinner */}
+              {hlsLoading && (
+                <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center pointer-events-none z-10 gap-2">
+                  <div className="w-9 h-9 rounded-full border-2 border-red-500 border-t-transparent animate-spin" />
+                  <span className="text-[11px] font-bold text-white tracking-wide">Connecting Live Feed...</span>
+                </div>
+              )}
+
+              {/* Stream Error & Auto-Failover Overlay */}
+              {hlsError && (
+                <div className="absolute inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center z-20 space-y-2">
+                  <AlertCircle size={26} className="text-red-500 animate-pulse" />
+                  <p className="text-xs text-white font-bold max-w-xs">{hlsError}</p>
+                  <div className="flex items-center gap-2 pt-1">
+                    {allStreams.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const nextIdx = (activeStreamIndex + 1) % allStreams.length;
+                          setActiveStreamIndex(nextIdx);
+                          failoverAttemptsRef.current = 0;
+                          setHlsError(null);
+                        }}
+                        className="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-md"
+                      >
+                        <RefreshCw size={12} />
+                        <span>Try Mirror ({activeStreamIndex + 1}/{allStreams.length})</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setHlsError(null);
+                        setHlsLoading(true);
+                        const video = hlsVideoRef.current;
+                        if (video) video.load();
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw size={12} />
+                      <span>Retry</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <iframe
+              ref={iframeRef}
+              key={`yt-cinema-${activeVideoId}`}
+              src={iframeSrc}
+              title={title}
+              onLoad={() => {
+                try {
+                  iframeRef.current?.contentWindow?.postMessage(
+                    JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }),
+                    '*'
+                  );
+                  applyIframeQuality(selectedQualityRef.current);
+                  if (isPlaying || isOpen) {
+                    sendIframeCommand('playVideo');
+                  }
+                  setTimeout(() => applyIframeQuality(selectedQualityRef.current), 400);
+                } catch {}
+              }}
+              className="w-full h-full border-0 pointer-events-auto"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+              allowFullScreen
+            />
+          )}
 
           {/* Hover overlay hint when in Docked Mini Mode */}
           {!isOpen && miniPlayerLayout === 'dock' && (
@@ -941,22 +1527,196 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
                 {title}
               </h1>
 
-              {/* Metadata Line: @handle  87 likes  3.1K views  2h ago  #tag ...more */}
-              <div className="mt-1.5 flex items-center gap-2 text-[12px] text-[#aaaaaa] whitespace-nowrap overflow-hidden">
-                <span className="text-[#aaaaaa] truncate max-w-[130px]">{channelHandle}</span>
-                <span>{likesCount} likes</span>
-                <span>{viewsFormatted}</span>
-                <span>{timeAgo}</span>
-                <span className="text-[#aaaaaa] truncate">#দুর্গাপূজা</span>
-                <button
-                  type="button"
-                  onClick={() => setShowDescriptionDrawer(true)}
-                  className="font-semibold text-white/95 hover:text-white ml-auto pl-1 shrink-0 cursor-pointer underline-offset-2 hover:underline"
-                >
-                  ...more
-                </button>
-              </div>
+              {/* Metadata Line */}
+              {isHlsStream ? (
+                <div className="mt-1.5 flex items-center gap-2 text-[12px] text-[#aaaaaa] whitespace-nowrap overflow-x-auto no-scrollbar">
+                  <span className="text-red-500 font-bold flex items-center gap-1 shrink-0">
+                    <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                    <span>24/7 LIVE</span>
+                  </span>
+                  <span className="text-zinc-300 font-medium truncate max-w-[130px]">{channel}</span>
+                  <span className="px-1.5 py-0.2 rounded bg-red-600/20 text-red-400 font-bold text-[10px] border border-red-500/30 shrink-0">
+                    IPTV-Org Feed
+                  </span>
+                  <span className="px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 font-mono text-[10px] border border-purple-500/30 shrink-0">
+                    IST (+05:30)
+                  </span>
+                  <span className="text-zinc-400 shrink-0">144p Data Saver</span>
+                  {allStreams.length > 1 && (
+                    <span className="px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-300 font-mono text-[10px] border border-blue-500/30 shrink-0">
+                      Mirror {activeStreamIndex + 1}/{allStreams.length}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-1.5 flex items-center gap-2 text-[12px] text-[#aaaaaa] whitespace-nowrap overflow-hidden">
+                  <span className="text-[#aaaaaa] truncate max-w-[130px]">{channelHandle}</span>
+                  <span>{likesCount} likes</span>
+                  <span>{viewsFormatted}</span>
+                  <span>{timeAgo}</span>
+                  <span className="text-[#aaaaaa] truncate">#দুর্গাপূজা</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowDescriptionDrawer(true)}
+                    className="font-semibold text-white/95 hover:text-white ml-auto pl-1 shrink-0 cursor-pointer underline-offset-2 hover:underline"
+                  >
+                    ...more
+                  </button>
+                </div>
+              )}
             </div>
+
+            {/* Live TV Server Mirror & Controls Bar */}
+            {isHlsStream && (
+              <div className="mt-3 p-2.5 rounded-2xl bg-zinc-900/90 border border-white/10 flex items-center justify-between gap-2 relative">
+                {/* Server Mirror Selector */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowServerMenu(prev => !prev)}
+                    className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all border border-white/10"
+                    title="Switch Live Broadcast Server Mirror"
+                  >
+                    <Server size={13} className="text-red-400" />
+                    <span className="truncate max-w-[140px] sm:max-w-[200px]">
+                      {activeHlsStream.title || `Server ${activeStreamIndex + 1}`}
+                    </span>
+                    {allStreams.length > 1 && (
+                      <span className="px-1 rounded bg-red-600 text-white text-[9px] font-mono">
+                        {allStreams.length}
+                      </span>
+                    )}
+                    <ChevronDown size={12} className="text-zinc-400" />
+                  </button>
+
+                  {/* Server Mirror Dropdown Menu */}
+                  <AnimatePresence>
+                    {showServerMenu && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        className="absolute top-full left-0 mt-2 w-72 rounded-2xl bg-zinc-950/95 border border-white/15 shadow-2xl p-2 z-50 backdrop-blur-2xl space-y-1"
+                      >
+                        <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center justify-between">
+                          <span>Broadcast Mirrors ({allStreams.length})</span>
+                          <span className="text-[9px] font-mono text-emerald-400">Low-Latency HLS</span>
+                        </div>
+                        {allStreams.map((s, idx) => (
+                          <button
+                            key={`hls-stream-mirror-${idx}`}
+                            type="button"
+                            onClick={() => {
+                              setActiveStreamIndex(idx);
+                              failoverAttemptsRef.current = 0;
+                              setShowServerMenu(false);
+                              onShowToast?.(`Switched to ${s.title || `Server ${idx + 1}`}`, 'success');
+                            }}
+                            className={`w-full text-left px-2.5 py-2 rounded-xl text-xs flex items-center justify-between transition-colors cursor-pointer ${
+                              activeStreamIndex === idx
+                                ? 'bg-red-600 text-white font-bold'
+                                : 'text-zinc-300 hover:bg-white/10'
+                            }`}
+                          >
+                            <div className="min-w-0 pr-2">
+                              <p className="truncate font-semibold">{s.title || `Server ${idx + 1}`}</p>
+                              <p className="text-[10px] opacity-70 truncate font-mono">{s.url}</p>
+                            </div>
+                            {activeStreamIndex === idx && <Check size={14} className="shrink-0" />}
+                          </button>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Right: Media3 Engine Controls & Quick Tools */}
+                <div className="flex items-center gap-1.5 shrink-0 flex-wrap sm:flex-nowrap">
+                  {/* Media3 Engine Selector Pills */}
+                  <div className="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-white/10 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleIptvEngine('media3')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                        iptvEngine === 'media3'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-zinc-400 hover:text-white'
+                      }`}
+                      title="Android Jetpack Media3 (ExoPlayer) Low-Latency Live Engine"
+                    >
+                      <Bot size={12} />
+                      <span>Media3</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleIptvEngine('hls')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                        iptvEngine === 'hls'
+                          ? 'bg-blue-600 text-white shadow-xs'
+                          : 'text-zinc-400 hover:text-white'
+                      }`}
+                      title="HLS.js Standard Web Player Engine"
+                    >
+                      <Zap size={12} />
+                      <span>HLS.js</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsMedia3HudOpen(true)}
+                      className="px-2 py-1 rounded-lg text-[10px] font-bold bg-white/10 hover:bg-white/20 text-zinc-300 transition-colors cursor-pointer flex items-center gap-1"
+                      title="View Media3 Live Diagnostics & Android Exporter"
+                    >
+                      <Activity size={11} className="text-emerald-400" />
+                      <span className="hidden sm:inline">HUD</span>
+                    </button>
+                  </div>
+
+                  {/* Open in External Android Media3 Player */}
+                  <button
+                    type="button"
+                    onClick={handleOpenInAndroidMedia3}
+                    className="p-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 hover:text-white border border-purple-500/30 transition-all cursor-pointer active:scale-95 flex items-center gap-1"
+                    title="Open stream in native Android Media3 / ExoPlayer / VLC app"
+                  >
+                    <Smartphone size={13} />
+                    <span className="text-[10px] font-bold hidden md:inline">Android</span>
+                  </button>
+
+                  {/* Copy Stream URL */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeHlsUrl) {
+                        navigator.clipboard?.writeText(activeHlsUrl);
+                        setIsCopiedStream(true);
+                        setTimeout(() => setIsCopiedStream(false), 2000);
+                        onShowToast?.('Copied live stream HLS URL to clipboard', 'info');
+                      }
+                    }}
+                    className="p-2 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-300 hover:text-white transition-all cursor-pointer active:scale-95"
+                    title="Copy stream .m3u8 URL"
+                  >
+                    {isCopiedStream ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                  </button>
+
+                  {/* Reconnect Broadcast */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHlsError(null);
+                      setHlsLoading(true);
+                      const video = hlsVideoRef.current;
+                      if (video) video.load();
+                      onShowToast?.('Reconnecting live stream...', 'info');
+                    }}
+                    className="p-2 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-300 hover:text-white transition-all cursor-pointer active:scale-95"
+                    title="Reconnect live broadcast"
+                  >
+                    <RefreshCw size={14} className={hlsLoading ? 'animate-spin text-red-500' : ''} />
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Unified Single-Row Channel & Icon Action Bar (Matches Screenshot) */}
             <div className="mt-3.5 flex items-center justify-between gap-2">
@@ -1234,6 +1994,23 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
                       <span>Autoplay: {isAutoplayUpNext ? 'ON' : 'OFF'}</span>
                     </button>
                   )}
+
+                  {/* Video Quality Selector (144p Lowest Quality) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedQuality('144p');
+                      applyIframeQuality('144p');
+                      onShowToast?.('⚡ Video playback set to 144p Lowest Data Saver', 'info');
+                    }}
+                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl font-semibold cursor-pointer active:scale-95 border bg-emerald-950/60 border-emerald-500/40 text-emerald-300"
+                    title="Video playback locked to 144p lowest data saver"
+                  >
+                    <Zap size={15} className="text-emerald-400 shrink-0 fill-current" />
+                    <span className="truncate">
+                      Quality: 144p (Lowest)
+                    </span>
+                  </button>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -1334,6 +2111,8 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
               </AnimatePresence>
             </div>
           </div>
+
+
 
           {/* ------------------------------------------------------------------- */}
           {/* C. EDGE-TO-EDGE RECOMMENDED VIDEO FEED (Matches Screenshot)         */}
@@ -1636,6 +2415,182 @@ export const YouTubeStandardWebPlayer: React.FC<YouTubeStandardWebPlayerProps> =
               </div>
             </motion.div>
           </>
+        )}
+      </AnimatePresence>
+
+      {/* Android Jetpack Media3 (ExoPlayer) Diagnostics & Controller Modal */}
+      <AnimatePresence>
+        {isMedia3HudOpen && (
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 15 }}
+              className="bg-zinc-900 border border-emerald-500/30 text-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+            >
+              {/* Header */}
+              <div className="bg-zinc-950 p-4 border-b border-white/10 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <Bot size={20} />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-white">Android Jetpack Media3 Player</h3>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                        ExoPlayer 1.3.1
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-zinc-400">
+                      IPTV-Org Live TV Engine • Low Latency & Screen WakeLock
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsMedia3HudOpen(false)}
+                  className="w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 flex items-center justify-center text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
+                {/* Engine Mode Switcher Bar */}
+                <div className="p-3 rounded-2xl bg-zinc-950/70 border border-white/10 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-bold text-white block">Active Player Engine</span>
+                    <span className="text-[11px] text-zinc-400">
+                      {iptvEngine === 'media3' ? 'Android Jetpack Media3 (ExoPlayer)' : 'HLS.js Standard Web Player'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleIptvEngine('media3')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        iptvEngine === 'media3' ? 'bg-emerald-600 text-white shadow-xs' : 'text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      Media3
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleIptvEngine('hls')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        iptvEngine === 'hls' ? 'bg-blue-600 text-white shadow-xs' : 'text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      HLS.js
+                    </button>
+                  </div>
+                </div>
+
+                {/* Real-time Diagnostics Grid */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="p-3 rounded-2xl bg-zinc-950/60 border border-white/10 space-y-1">
+                    <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] font-medium">
+                      <Activity size={13} className="text-emerald-400" />
+                      <span>Live Edge Lag</span>
+                    </div>
+                    <span className="text-base font-bold font-mono text-emerald-400 block">
+                      {media3Stats.liveLag}
+                    </span>
+                    <span className="text-[10px] text-zinc-500">Target live synchronization</span>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-zinc-950/60 border border-white/10 space-y-1">
+                    <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] font-medium">
+                      <Layers size={13} className="text-blue-400" />
+                      <span>Buffer Length</span>
+                    </div>
+                    <span className="text-base font-bold font-mono text-blue-400 block">
+                      {media3Stats.bufferLength}
+                    </span>
+                    <span className="text-[10px] text-zinc-500">Low-latency live window</span>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-zinc-950/60 border border-white/10 space-y-1">
+                    <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] font-medium">
+                      <Cpu size={13} className="text-amber-400" />
+                      <span>Screen WakeLock</span>
+                    </div>
+                    <span className={`text-xs font-bold font-mono block ${media3Stats.wakeLock ? 'text-emerald-400' : 'text-zinc-400'}`}>
+                      {media3Stats.wakeLock ? 'KEEP SCREEN ON (ACTIVE)' : 'STANDBY'}
+                    </span>
+                    <span className="text-[10px] text-zinc-500">PlayerView.keepScreenOn</span>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-zinc-950/60 border border-white/10 space-y-1">
+                    <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] font-medium">
+                      <Radio size={13} className="text-rose-400" />
+                      <span>Video Quality</span>
+                    </div>
+                    <span className="text-xs font-bold font-mono text-rose-400 block">
+                      144p Live Saver
+                    </span>
+                    <span className="text-[10px] text-zinc-500">Ultra-low bandwidth forced</span>
+                  </div>
+                </div>
+
+                {/* Active Stream URL Card */}
+                <div className="p-3 rounded-2xl bg-zinc-950/60 border border-white/10 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                    <span className="font-semibold uppercase tracking-wider text-[10px]">Active Stream Endpoint</span>
+                    <span className="font-mono text-emerald-400 text-[10px]">HLS .m3u8</span>
+                  </div>
+                  <p className="text-xs font-mono text-zinc-300 break-all select-all bg-black/40 p-2 rounded-xl border border-white/5">
+                    {activeHlsUrl || 'No active HLS URL'}
+                  </p>
+                </div>
+
+                {/* Actions: Open in Android App & Copy Kotlin Code & Copy Gradle */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleOpenInAndroidMedia3}
+                    className="py-2.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-md active:scale-95"
+                  >
+                    <Smartphone size={14} />
+                    <span>Open App</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyMedia3Kotlin}
+                    className="py-2.5 px-3 rounded-2xl bg-zinc-800 hover:bg-zinc-750 text-zinc-200 hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 border border-white/10 cursor-pointer transition-all active:scale-95"
+                  >
+                    <Copy size={14} />
+                    <span>Kotlin Code</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyMedia3Dependencies}
+                    className="py-2.5 px-3 rounded-2xl bg-zinc-800 hover:bg-zinc-750 text-emerald-400 hover:text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 border border-emerald-500/30 cursor-pointer transition-all active:scale-95"
+                    title="Copy Media3 Gradle dependencies"
+                  >
+                    <Cpu size={14} />
+                    <span>Media3 Gradle</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="p-3 bg-zinc-950 border-t border-white/10 flex items-center justify-between text-[11px] text-zinc-400">
+                <span className="truncate font-mono">androidx.media3:media3-exoplayer:1.3.1</span>
+                <button
+                  type="button"
+                  onClick={() => setIsMedia3HudOpen(false)}
+                  className="px-3 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
 

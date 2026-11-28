@@ -18,6 +18,7 @@ import { AppLogo } from './AppLogo';
 import { JanmashtamiHeaderBadge } from './JanmashtamiEffect';
 import { LaxmiPujaHeaderBadge } from './LaxmiPujaEffect';
 import { isDurgaPujaActive, isLaxmiPujaActive } from '../utils/festivalUtils';
+import { motion } from 'motion/react';
 
 interface NavbarProps {
   activeTab: TabType;
@@ -96,6 +97,83 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isHeaderVisible = true;
   const [isCasting, setIsCasting] = useState<boolean>(false);
 
+  // Smarter Bottom Navigation Bar: dynamic size morphing based on scrolling direction
+  const [isCompactDock, setIsCompactDock] = useState<boolean>(false);
+  const [isDockHovered, setIsDockHovered] = useState<boolean>(false);
+  const lastScrollYRef = useRef<number>(0);
+  const scrollDeltaAccRef = useRef<number>(0);
+
+  useEffect(() => {
+    let ticking = false;
+
+    const handleScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          const currentScrollY = window.scrollY || document.documentElement.scrollTop;
+          const maxScrollY = document.documentElement.scrollHeight - window.innerHeight;
+
+          // 1. Always expand to full size at the top of the page
+          if (currentScrollY <= 24) {
+            setIsCompactDock(false);
+            scrollDeltaAccRef.current = 0;
+            lastScrollYRef.current = currentScrollY;
+            ticking = false;
+            return;
+          }
+
+          // 2. Ignore bounce / rubber-banding outside normal scroll bounds
+          if (currentScrollY < 0 || (maxScrollY > 0 && currentScrollY >= maxScrollY - 8)) {
+            lastScrollYRef.current = currentScrollY;
+            ticking = false;
+            return;
+          }
+
+          const delta = currentScrollY - lastScrollYRef.current;
+
+          // 3. Accumulate directional delta with hysteresis to avoid twitching
+          if ((delta > 0 && scrollDeltaAccRef.current < 0) || (delta < 0 && scrollDeltaAccRef.current > 0)) {
+            scrollDeltaAccRef.current = 0;
+          }
+          scrollDeltaAccRef.current += delta;
+
+          // 4. Scrolling Down (> 18px delta) -> Compact / smaller size mode (save screen real estate)
+          if (scrollDeltaAccRef.current > 18) {
+            setIsCompactDock(true);
+            scrollDeltaAccRef.current = 0;
+          }
+          // 5. Scrolling Up (< -12px delta) -> Expanded / full size mode (instant access to nav)
+          else if (scrollDeltaAccRef.current < -12) {
+            setIsCompactDock(false);
+            scrollDeltaAccRef.current = 0;
+          }
+
+          lastScrollYRef.current = currentScrollY;
+          ticking = false;
+        });
+        ticking = true;
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // When active tab changes, expand back to full size
+  useEffect(() => {
+    setIsCompactDock(false);
+    lastScrollYRef.current = 0;
+    scrollDeltaAccRef.current = 0;
+  }, [activeTab]);
+
+  const effectiveCompact = isCompactDock && !isDockHovered;
+
+  // Sync CSS custom variables for surrounding floating UI (MiniPlayer, restore button)
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--bottom-dock-height', '44px');
+    root.style.setProperty('--bottom-dock-offset', '60px');
+  }, []);
+
   const handleCastClick = () => {
     setIsCasting(true);
     setTimeout(() => {
@@ -103,13 +181,20 @@ export const Navbar: React.FC<NavbarProps> = ({
     }, 2500);
   };
 
-  // Navigation tabs (Subscriptions, Search, You, Settings)
+  // Navigation tabs (Subscriptions, Live TV, Search, You, Settings)
+  // Navigation tabs (Subscriptions, Live TV, Search, You, Settings)
   const navTabs = [
     { 
       id: 'subscriptions' as TabType, 
       label: 'Subscriptions', 
       icon: SquarePlay, 
       badge: subscriptionsCount > 0 ? (subscriptionsCount > 9 ? '9+' : subscriptionsCount) : null 
+    },
+    { 
+      id: 'tv' as TabType, 
+      label: 'Live TV', 
+      icon: Tv, 
+      badge: 'LIVE' 
     },
     { 
       id: 'search' as TabType, 
@@ -290,22 +375,26 @@ export const Navbar: React.FC<NavbarProps> = ({
     </div>
 
       {/* ========================================================================= */}
-      {/* 2. AUTHENTIC FIXED BOTTOM NAVIGATION BAR / DOCK BAR (iOS Liquid Glass)    */}
+      {/* 2. ULTRA-SLIM ICON-ONLY FLOATING FIXED CAPSULE BOTTOM NAVIGATION BAR      */}
       {/* ========================================================================= */}
-      <div className={`fixed bottom-0 left-0 right-0 inset-x-0 w-full z-50 pointer-events-auto select-none ios-glass-dock pb-[env(safe-area-inset-bottom)] ${
-        isLaxmiPuja 
-          ? 'border-t border-amber-400/50 dark:border-amber-400/40 shadow-[0_-4px_28px_rgba(245,158,11,0.22)]' 
-          : 'border-t border-white/40 dark:border-white/15'
-      }`}>
+      <div 
+        onMouseEnter={() => setIsDockHovered(true)}
+        onMouseLeave={() => setIsDockHovered(false)}
+        className={`fixed bottom-3.5 sm:bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-auto select-none rounded-[9999px] overflow-hidden ios-glass-dock transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transform-gpu will-change-[transform,width,height,box-shadow] ${
+          isLaxmiPuja 
+            ? 'border-2 border-amber-400/60 dark:border-amber-400/50 shadow-[0_12px_36px_rgba(245,158,11,0.35)]' 
+            : 'ring-2 ring-white/70 dark:ring-white/20 border border-white/80 dark:border-white/10 shadow-[0_12px_36px_rgba(0,0,0,0.22),inset_0_2px_4px_rgba(255,255,255,0.9)] dark:shadow-[0_16px_45px_rgba(0,0,0,0.9),inset_0_1.5px_2px_rgba(255,255,255,0.22)]'
+        } w-[260px] xs:w-[285px] sm:w-[315px] max-w-[88vw] h-[44px] sm:h-[48px] p-1 backdrop-blur-3xl`}
+      >
         {/* Sacred Festive Golden Light Trim Line on Dock Bar */}
         {isLaxmiPuja && (
-          <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-400 to-transparent opacity-85 animate-pulse pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400 to-transparent opacity-90 animate-pulse pointer-events-none rounded-full" />
         )}
 
         <nav 
           role="tablist"
           aria-label="Bottom Navigation" 
-          className="w-full max-w-lg mx-auto h-[54px] sm:h-[58px] px-2 sm:px-4 flex items-center justify-around"
+          className="w-full h-full flex items-center justify-between gap-1 rounded-[9999px]"
         >
           {navTabs.map((tab) => {
             const isActive = activeTab === tab.id;
@@ -317,29 +406,36 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex-1 h-full mx-0.5 rounded-xl flex flex-col items-center justify-center relative cursor-pointer group transition-all duration-150 active:scale-95 ${
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setIsCompactDock(false);
+                }}
+                className={`flex-1 h-full rounded-[9999px] flex items-center justify-center relative cursor-pointer group transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 ${
                   isActive 
                     ? (isLaxmiPuja 
-                        ? 'text-amber-500 dark:text-amber-400 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.45)]' 
-                        : 'text-rose-600 dark:text-rose-400 font-bold') 
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 font-medium'
+                        ? 'text-amber-500 dark:text-amber-400' 
+                        : 'text-rose-600 dark:text-rose-400') 
+                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-black/5 dark:hover:bg-white/5'
                 }`}
                 title={tab.label}
               >
-                {/* Active Indicator Bar on top */}
+                {/* Active Rounded Tab Pill */}
                 {isActive && (
-                  <span className={`absolute top-0 w-8 h-[2.5px] rounded-xs ${
-                    isLaxmiPuja 
-                      ? 'bg-gradient-to-r from-yellow-300 via-amber-400 to-yellow-200 shadow-[0_0_12px_rgba(250,204,21,0.95)]' 
-                      : 'bg-gradient-to-r from-red-500 via-rose-500 to-amber-500 shadow-[0_0_10px_rgba(244,63,94,0.9)]'
-                  }`} />
+                  <motion.div
+                    layoutId="activeBottomTabPill"
+                    transition={{ type: "spring", stiffness: 420, damping: 30 }}
+                    className={`absolute inset-0.5 rounded-[9999px] ${
+                      isLaxmiPuja 
+                        ? 'bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-amber-600/25 border border-amber-400/50 shadow-[0_2px_10px_rgba(245,158,11,0.35)]' 
+                        : 'bg-gradient-to-r from-rose-500/15 via-red-500/15 to-amber-500/15 dark:bg-rose-500/25 border border-rose-500/35 dark:border-rose-400/30 shadow-[0_2px_10px_rgba(244,63,94,0.22)]'
+                    }`}
+                  />
                 )}
 
                 {/* Icon Wrapper with Badge */}
-                <div className="relative flex items-center justify-center mt-0.5">
+                <div className="relative z-10 flex items-center justify-center">
                   {tab.isUserTab ? (
-                    <div className={`w-5.5 h-5.5 rounded-lg flex items-center justify-center text-[10px] font-black transition-all ${
+                    <div className={`rounded-full flex items-center justify-center font-black transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] w-6 h-6 text-[10px] ${
                       isActive 
                         ? (isLaxmiPuja 
                             ? 'ring-2 ring-yellow-400 bg-gradient-to-tr from-amber-600 to-yellow-500 text-white shadow-[0_0_8px_rgba(245,158,11,0.5)] scale-105' 
@@ -351,34 +447,29 @@ export const Navbar: React.FC<NavbarProps> = ({
                   ) : Icon ? (
                     <Icon 
                       size={20} 
-                      className={`transition-transform duration-150 ${
+                      className={`transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                         isActive 
                           ? (isLaxmiPuja 
-                              ? 'text-amber-500 dark:text-amber-400 stroke-[2.4px] scale-105 drop-shadow-[0_0_6px_rgba(245,158,11,0.5)]' 
-                              : 'text-rose-600 dark:text-rose-400 stroke-[2.4px] scale-105') 
-                          : 'stroke-[1.8px] group-hover:scale-105'
+                              ? 'text-amber-500 dark:text-amber-400 stroke-[2.4px] scale-110 drop-shadow-[0_0_6px_rgba(245,158,11,0.5)]' 
+                              : 'text-rose-600 dark:text-rose-400 stroke-[2.4px] scale-110') 
+                          : 'stroke-[1.8px] group-hover:scale-110'
                       }`} 
                     />
                   ) : null}
 
                   {/* Notification / Count Badge */}
                   {tab.badge !== null && (
-                    <span className={`absolute -top-1.5 -right-2.5 px-1 min-w-[15px] h-3.5 flex items-center justify-center rounded-md ${
-                      isLaxmiPuja ? 'bg-gradient-to-r from-amber-600 to-red-600 border-amber-300/40' : 'bg-rose-600 border-white dark:border-zinc-900'
-                    } text-white text-[8.5px] font-black leading-none shadow-xs border`}>
+                    <span className={`absolute px-1 min-w-[14px] h-3.5 flex items-center justify-center rounded-[9999px] -top-1.5 -right-2.5 ${
+                      tab.badge === 'LIVE'
+                        ? 'bg-red-600 text-[6.5px] font-black tracking-wider uppercase border border-red-400/50 shadow-xs'
+                        : isLaxmiPuja 
+                          ? 'bg-gradient-to-r from-amber-600 to-red-600 border-amber-300/40 text-[8px]' 
+                          : 'bg-rose-600 border-white dark:border-zinc-900 text-[8px]'
+                    } text-white font-black leading-none shadow-xs border`}>
                       {tab.badge}
                     </span>
                   )}
                 </div>
-
-                {/* Label text matching authentic mobile typography */}
-                <span className={`text-[10px] tracking-tight mt-0.5 transition-colors ${
-                  isActive 
-                    ? (isLaxmiPuja ? 'font-bold text-amber-500 dark:text-amber-400' : 'font-bold text-rose-600 dark:text-rose-400') 
-                    : 'text-zinc-600 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-zinc-100'
-                }`}>
-                  {tab.label}
-                </span>
               </button>
             );
           })}

@@ -995,7 +995,7 @@ app.post("/api/channels/tracks", async (req, res) => {
           const cached = getCached<any>(cacheKey);
           if (cached?.tracks?.length) return cached.tracks;
         }
-        const query = isRecent ? `${name}${filterSuffix}` : `${name} official audio full song${filterSuffix}`;
+        const query = filterSuffix ? `${name}${filterSuffix}` : `${name}`;
         const scraped = await searchYouTubeScrape(query, isRecent);
         if (scraped && scraped.length > 0) {
           setCached(cacheKey, { tracks: scraped }, 5 * 60 * 1000);
@@ -1027,7 +1027,7 @@ app.post("/api/channels/tracks", async (req, res) => {
       if (cached) return res.json(cached);
     }
 
-    const query = isRecent ? `${channelName}${filterSuffix}` : `${channelName} official audio full song${filterSuffix}`;
+    const query = filterSuffix ? `${channelName}${filterSuffix}` : `${channelName}`;
     const scrapedTracks = await searchYouTubeScrape(query, isRecent);
     const result = { tracks: (scrapedTracks && scrapedTracks.length > 0) ? scrapedTracks : FALLBACK_TRACKS };
     setCached(cacheKey, result, 3 * 60 * 1000); // 3 minute cache for fast real-time video updates
@@ -3161,6 +3161,39 @@ app.get("/api/google/search", async (req, res) => {
   }
 });
 
+// --- Xtream Codes Proxy API Endpoint ---
+app.post("/api/xtream", async (req, res) => {
+  try {
+    const { serverUrl, username, password, action } = req.body;
+    if (!serverUrl || !username || !password) {
+      return res.status(400).json({ error: "Missing serverUrl, username, or password" });
+    }
+
+    const cleanServer = serverUrl.replace(/\/+$/, "");
+    let targetUrl = `${cleanServer}/player_api.php?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`;
+    if (action) {
+      targetUrl += `&action=${encodeURIComponent(action)}`;
+    }
+
+    const response = await fetch(targetUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) IPTV-Client",
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!response.ok) {
+      return res.status(response.status).json({ error: `Xtream server responded with status ${response.status}` });
+    }
+
+    const data = await response.json();
+    return res.json(data);
+  } catch (err: any) {
+    console.error("Xtream proxy error:", err);
+    return res.status(500).json({ error: "Failed to connect to Xtream Codes server", message: err.message });
+  }
+});
+
 // --- Vite Middleware / Static Server Setup ---
 async function startServer() {
   const isProduction = process.env.NODE_ENV === "production";
@@ -3185,4 +3218,8 @@ async function startServer() {
   });
 }
 
-startServer();
+if (!process.env.VERCEL) {
+  startServer();
+}
+
+export default app;

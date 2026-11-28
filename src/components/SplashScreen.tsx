@@ -21,10 +21,10 @@ export const SplashScreen: React.FC<{ onComplete: () => void }> = ({ onComplete 
   };
 
   useEffect(() => {
-    // Ultra-fast logo presentation with 320ms presentation & immediate transition
+    // Fast loading logo presentation: swift 220ms launch & immediate transition
     const completeTimer = setTimeout(() => {
       handleFinish();
-    }, 320);
+    }, 220);
 
     return () => {
       clearTimeout(completeTimer);

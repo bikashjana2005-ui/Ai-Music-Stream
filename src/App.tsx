@@ -16,6 +16,7 @@ import { YouTubeMetadataModal } from './components/YouTubeMetadataModal';
 import { YouTubeMobileConnectModal } from './components/YouTubeMobileConnectModal';
 import { Toast } from './components/Toast';
 import { SubscriptionsView } from './views/SubscriptionsView';
+import { TvView } from './views/TvView';
 import { SearchView } from './views/SearchView';
 import { LibraryView } from './views/LibraryView';
 import { SettingsView } from './views/SettingsView';
@@ -39,7 +40,7 @@ import { extractYouTubeId, isTrackLiked } from './utils/youtube';
 import { getChannelAvatar } from './utils/channelLogos';
 import { Play, Tv, Maximize2 } from 'lucide-react';
 
-const TAB_ORDER: TabType[] = ['subscriptions', 'search', 'library', 'settings', 'downloads'];
+const TAB_ORDER: TabType[] = ['subscriptions', 'tv', 'search', 'library', 'settings', 'downloads'];
 
 export default function App() {
   const [showSplash, setShowSplash] = useState<boolean>(true);
@@ -63,7 +64,7 @@ export default function App() {
   const [activeTab, setActiveTabState] = useState<TabType>(() => {
     try {
       const saved = localStorage.getItem('aura_ai_last_active_tab');
-      if (saved && ['subscriptions', 'search', 'library', 'settings', 'downloads'].includes(saved)) {
+      if (saved && ['subscriptions', 'tv', 'search', 'library', 'settings', 'downloads'].includes(saved)) {
         return saved as TabType;
       }
       return 'subscriptions';
@@ -201,34 +202,32 @@ export default function App() {
     return localStorage.getItem('aura_ai_audio_quality') || '128';
   });
 
-  // Video Quality state - Default to 144p lowest data saver
+  // Video Quality state - Strictly enforces lowest quality 144p playback across all videos
   const [videoQuality, setVideoQuality] = useState<string>(() => {
-    return localStorage.getItem('aura_ai_video_quality') || '144p';
+    return '144p';
   });
 
   const handleSetVideoQuality = (quality: string) => {
-    setVideoQuality(quality);
-    localStorage.setItem('aura_ai_video_quality', quality);
+    // Strictly enforce 144p lowest data saver quality
+    setVideoQuality('144p');
+    localStorage.setItem('aura_ai_video_quality', '144p');
   };
 
-  // Data Saver / Low Bandwidth Mode state - Default to true for lowest data consumption
-  const [isDataSaverMode, setIsDataSaverMode] = useState<boolean>(() => {
-    return localStorage.getItem('aura_data_saver_mode') !== 'false';
-  });
+  // Data Saver / Low Bandwidth Mode state
+  const [isDataSaverMode, setIsDataSaverMode] = useState<boolean>(true);
 
   const handleToggleDataSaverMode = (enabled: boolean) => {
     setIsDataSaverMode(enabled);
     localStorage.setItem('aura_data_saver_mode', String(enabled));
     if (enabled) {
-      setShowVideo(false); // Pure audio stream active without video player
+      setShowVideo(false);
       setAudioQuality('128');
       setVideoQuality('144p');
-      showToast("⚡ Data Saver Mode ON — Low-bandwidth Audio stream active (128kbps audio)", "success");
+      showToast("⚡ 144p Data Saver Active — Ultra-low bandwidth streaming", "success");
     } else {
-      setShowVideo(false);
-      setAudioQuality('320');
-      setVideoQuality('1080p');
-      showToast("Data Saver Mode OFF — High Fidelity 320kbps Audio restored", "info");
+      setAudioQuality('192');
+      setVideoQuality('144p');
+      showToast("⚡ Video Quality locked to 144p Lowest Data Saver", "info");
     }
   };
   const [autoPlayOnSelect, setAutoPlayOnSelect] = useState<boolean>(() => {
@@ -324,9 +323,33 @@ export default function App() {
           return parsedHist[0];
         }
       }
-      return DEFAULT_TRACKS[0] || null;
+      return {
+        id: 'StarJalsha.in',
+        title: 'Star Jalsha HD (Live TV)',
+        channel: 'IPTV-Org Live TV',
+        artist: 'Live TV',
+        duration: 'LIVE',
+        thumbnail: 'https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/transparentImages/Star-Jalsha--2000-x-1125--Transparent.png',
+        views: 'Live Stream',
+        youtubeUrl: 'https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/StarJalsha.m3u8',
+        hlsStreamUrl: 'https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/StarJalsha.m3u8',
+        aiMoodTags: 'Live TV',
+        isMedia3: true
+      };
     } catch {
-      return DEFAULT_TRACKS[0] || null;
+      return {
+        id: 'StarJalsha.in',
+        title: 'Star Jalsha HD (Live TV)',
+        channel: 'IPTV-Org Live TV',
+        artist: 'Live TV',
+        duration: 'LIVE',
+        thumbnail: 'https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/transparentImages/Star-Jalsha--2000-x-1125--Transparent.png',
+        views: 'Live Stream',
+        youtubeUrl: 'https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/StarJalsha.m3u8',
+        hlsStreamUrl: 'https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/StarJalsha.m3u8',
+        aiMoodTags: 'Live TV',
+        isMedia3: true
+      };
     }
   };
 
@@ -356,7 +379,7 @@ export default function App() {
   });
   const [showVideo, setShowVideo] = useState<boolean>(false);
   const [isFullVideoPlayerOpen, setIsFullVideoPlayerOpen] = useState<boolean>(false);
-  const [isVideoMiniPlayerOpen, setIsVideoMiniPlayerOpen] = useState<boolean>(true);
+  const [isVideoMiniPlayerOpen, setIsVideoMiniPlayerOpen] = useState<boolean>(false);
   const [playerEngine, setPlayerEngine] = useState<PlayerEngine>(() => {
     return (localStorage.getItem('aura_player_engine') as PlayerEngine) || 'youtube-nocookie';
   });
@@ -1282,8 +1305,10 @@ export default function App() {
           unsubAct();
         };
       } else {
-        // Guest mode active: User can stream and save local favorites/history without mandatory cloud login
-        console.info('Guest mode active. Local persistence ready.');
+        // Automatically authenticate anonymously to enable real-time Firestore subscription syncing
+        loginAnonymously().catch((err) => {
+          console.info('Guest mode active. Local persistence ready:', err?.message || err);
+        });
       }
     }, (authError) => {
       console.warn('Firebase Auth state listener error (offline / network issue):', authError);
@@ -1444,17 +1469,24 @@ export default function App() {
     setShowVideo(false);
     setIsOverlayOpen(false);
 
+    const isHls = Boolean(
+      track.hlsStreamUrl || 
+      track.streamType === 'hls' || 
+      (track.id && track.id.includes('.m3u8')) || 
+      ((track as any).youtubeUrl && (track as any).youtubeUrl.includes('.m3u8'))
+    );
+
     // Extract clean 11-char YouTube ID and ensure 100% correct YouTube thumbnail
-    const validVideoId = extractYouTubeId(track.id || (track as any).youtubeUrl || '');
+    const validVideoId = isHls ? '' : extractYouTubeId(track.id || (track as any).youtubeUrl || '');
     const finalId = validVideoId && validVideoId.length === 11 
       ? validVideoId 
-      : (track.id && track.id.length === 11 ? track.id : '');
+      : (track.id && track.id.length === 11 && !isHls ? track.id : '');
 
     const correctThumbnail = finalId && finalId.length === 11
       ? `https://i.ytimg.com/vi/${finalId}/hqdefault.jpg`
       : (track.thumbnail && !track.thumbnail.includes('unsplash') && !track.thumbnail.includes('picsum')
           ? track.thumbnail
-          : `https://i.ytimg.com/vi/${finalId}/hqdefault.jpg`);
+          : (finalId ? `https://i.ytimg.com/vi/${finalId}/hqdefault.jpg` : (track.thumbnail || 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=500&q=80')));
 
     const trackWithCorrectThumbnail: Track = {
       ...track,
@@ -1506,7 +1538,7 @@ export default function App() {
       });
     }
 
-    showToast(`▶ YouTube Direct: "${trackWithCorrectThumbnail.title}"`, 'success');
+    showToast(isHls ? `🔴 Live TV: "${trackWithCorrectThumbnail.title}"` : `▶ YouTube Direct: "${trackWithCorrectThumbnail.title}"`, 'success');
 
     // Dispatch storage event to keep other tabs/views updated in real time
     try {
@@ -1521,9 +1553,9 @@ export default function App() {
   const handleConfirmQualityPlay = (track: Track, selectedQuality: QualityOptionId, dontShowAgain: boolean) => {
     if (selectedQuality === 'data_saver') {
       handleToggleDataSaverMode(true);
-      handleSetVideoQuality('144p');
+      handleSetVideoQuality('480p');
       setAudioQuality('128');
-      showToast('⚡ Data saver applied: 144p lowest data streaming', 'info');
+      showToast('⚡ Data saver applied: 480p streaming', 'info');
     } else if (selectedQuality === 'higher') {
       handleToggleDataSaverMode(false);
       handleSetVideoQuality('1080p');
@@ -1931,7 +1963,13 @@ export default function App() {
       )}
 
       {/* Primary Main Content Area */}
-      <main className="mx-auto pt-2 sm:pt-3 pb-28 sm:pb-32 w-full flex flex-col items-center justify-start self-center overflow-x-hidden max-w-full min-h-screen px-0 sm:px-4 lg:px-6">
+      <main
+        className={`mx-auto pb-28 sm:pb-32 w-full flex flex-col items-center justify-start self-center overflow-x-hidden max-w-full min-h-screen ${
+          ['subscriptions', 'search', 'library', 'settings'].includes(activeTab)
+            ? 'px-0 pt-0'
+            : 'px-0 sm:px-4 lg:px-6 pt-2 sm:pt-3'
+        }`}
+      >
         <AnimatePresence mode="wait" initial={false} custom={tabDirection}>
           <motion.div
             key={activeTab}
@@ -1979,6 +2017,12 @@ export default function App() {
                 youtubeApiKey={youtubeApiKey}
                 onShowToast={showToast}
               />
+            )}
+
+
+
+            {activeTab === 'tv' && (
+              <TvView showToast={showToast} />
             )}
 
             {activeTab === 'library' && (
@@ -2332,8 +2376,8 @@ export default function App() {
         onToggleMute={handleToggleMute}
       />
 
-      {/* Floating Restore Mini Player Button when dismissed: Show last played video in mini player anytime */}
-      {!isFullVideoPlayerOpen && isMiniPlayerDismissed && (currentTrack || lastPlayedVideo) && (
+      {/* Floating Restore Mini Player Button when dismissed: Show last played video in mini player anytime (Hidden in Live TV screen) */}
+      {!isFullVideoPlayerOpen && isMiniPlayerDismissed && (currentTrack || lastPlayedVideo) && activeTab !== 'tv' && (
         <button
           type="button"
           onClick={() => {
@@ -2343,7 +2387,8 @@ export default function App() {
               setCurrentTrack(lastPlayedVideo);
             }
           }}
-          className="fixed bottom-16 sm:bottom-4 right-3 sm:right-4 z-40 px-3 py-2 rounded-xl bg-zinc-900/95 hover:bg-zinc-800 text-white border border-red-500/40 shadow-2xl backdrop-blur-md flex items-center gap-2.5 group transition-all duration-150 active:scale-95 cursor-pointer ring-1 ring-black/40"
+          style={{ bottom: 'calc(var(--bottom-dock-offset, 64px) + 2px)' }}
+          className="fixed right-3 sm:right-4 z-40 px-3 py-2 rounded-xl bg-zinc-900/95 hover:bg-zinc-800 text-white border border-red-500/40 shadow-2xl backdrop-blur-md flex items-center gap-2.5 group transition-all duration-150 active:scale-95 cursor-pointer ring-1 ring-black/40"
           title={`Show last played video in mini player: ${(currentTrack || lastPlayedVideo)?.title}`}
         >
           <div className="relative w-8 h-8 rounded-lg overflow-hidden bg-black shrink-0 border border-white/20">
@@ -2373,8 +2418,8 @@ export default function App() {
         </button>
       )}
 
-      {/* Persistent Unified Full & Mini Video Player (Single Continuous Iframe DOM Node - Never Stops When Switching Modes) */}
-      {(currentTrack || lastPlayedVideo) && (isFullVideoPlayerOpen || !isMiniPlayerDismissed) && (
+      {/* Persistent Unified Full & Mini Video Player (Hidden mini player when on Live TV screen) */}
+      {(currentTrack || lastPlayedVideo) && (isFullVideoPlayerOpen || (!isMiniPlayerDismissed && activeTab !== 'tv')) && (
         <YouTubeStandardWebPlayer
           key="yt-standard-web-player-persistent"
           isOpen={isFullVideoPlayerOpen}

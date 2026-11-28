@@ -25,6 +25,10 @@ export interface Track {
   thumbnail?: string;
   artist?: string;
   youtubeUrl?: string;
+  hlsStreamUrl?: string;
+  streamType?: 'youtube' | 'hls' | 'live';
+  availableStreams?: any[];
+  isMedia3?: boolean;
 }
 
 export interface YouTubeVideoMetadata {
@@ -71,9 +75,9 @@ export interface RealtimeComment {
   isOwner?: boolean;
 }
 
-export type TabType = 'home' | 'shorts' | 'subscriptions' | 'library' | 'downloads' | 'settings' | 'search';
+export type TabType = 'home' | 'shorts' | 'subscriptions' | 'library' | 'downloads' | 'settings' | 'search' | 'tv';
 
-export type PlayerEngine = 'youtube' | 'nocookie' | 'invidious' | 'piped' | 'embed' | 'youtube-nocookie';
+export type PlayerEngine = 'youtube' | 'nocookie' | 'invidious' | 'piped' | 'embed' | 'youtube-nocookie' | 'media3';
 
 export interface DownloadConfig {
   format: 'mp3' | 'mp4';

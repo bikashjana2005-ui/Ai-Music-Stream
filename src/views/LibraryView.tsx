@@ -1,27 +1,25 @@
 import React, { useState } from 'react';
-import { 
-  ChevronRight, 
-  ChevronDown, 
-  ThumbsUp, 
-  Clock, 
-  Download, 
-  ListPlus, 
-  Plus, 
-  MoreVertical, 
-  Play, 
-  Trash2, 
-  Share2, 
-  Award, 
-  Sparkles, 
-  User, 
-  ExternalLink,
+import {
+  ChevronRight,
+  ChevronDown,
+  ThumbsUp,
+  Clock,
+  Download,
+  ListPlus,
+  Plus,
+  MoreVertical,
+  Play,
+  Trash2,
+  Share2,
+  Sparkles,
   ShieldCheck,
-  Check,
   Zap,
   Sliders,
   Radio,
   ArrowLeft,
-  Tv
+  Tv,
+  Wifi,
+  Music2
 } from 'lucide-react';
 import { YouTubePlaylistDetail } from '../components/YouTubePlaylistDetail';
 import { YouTubeLikedVideos } from '../components/YouTubeLikedVideos';
@@ -96,24 +94,29 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   isDataSaverMode = true,
   onToggleDataSaverMode,
   videoQuality = '144p',
-  onChangeVideoQuality,
   onOpenSettings,
-  onOpenDownloads,
   onOpenShareModal,
   onSyncYouTubeHistory,
   isYouTubeSyncing = false
 }) => {
   const [activeFilter, setActiveFilter] = useState<'recents' | 'playlists' | 'music'>('recents');
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
-  const [activeView, setActiveView] = useState<'main' | 'liked' | 'history' | 'watch_later' | 'downloads'>('main');
+  const [activeView, setActiveView] = useState<
+    'main' | 'liked' | 'history' | 'watch_later' | 'downloads'
+  >('main');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [newPlaylistDesc, setNewPlaylistDesc] = useState('');
 
   const displayHistory = history;
   const initialLetter = (userName.trim()[0] || 'U').toUpperCase();
-  const validEmail = userEmail && userEmail !== 'bikashjana2005@gmail.com' ? userEmail : '';
-  const userHandle = validEmail ? (validEmail.includes('@') ? `@${validEmail.split('@')[0]}` : `@${validEmail}`) : '@user';
+  const validEmail =
+    userEmail && userEmail !== 'bikashjana2005@gmail.com' ? userEmail : '';
+  const userHandle = validEmail
+    ? validEmail.includes('@')
+      ? `@${validEmail.split('@')[0]}`
+      : `@${validEmail}`
+    : '@user';
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,15 +125,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     setNewPlaylistName('');
     setNewPlaylistDesc('');
     setShowCreateModal(false);
-    onShowToast("Playlist created successfully!", "success");
+    onShowToast('Playlist created successfully!', 'success');
   };
 
-  const selectedPlaylist = playlists.find(p => p.id === selectedPlaylistId);
+  const selectedPlaylist = playlists.find((p) => p.id === selectedPlaylistId);
 
-  // Sub-view: Redesigned Downloads (from You tab)
+  // Sub-view: Downloads
   if (activeView === 'downloads') {
     return (
-      <div className="w-full bg-transparent text-slate-900 dark:text-white min-h-screen pb-28 p-3 sm:p-4">
+      <div className="w-full bg-transparent text-slate-900 dark:text-white min-h-screen pb-36 px-3.5 sm:px-6 py-3">
         <YouTubeDownloads
           downloadedTracks={downloadedTracks}
           onPlay={onPlay}
@@ -146,15 +149,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     );
   }
 
-  // Sub-view: Liked Videos (Application Main Theme)
+  // Sub-view: Liked Videos
   if (activeView === 'liked') {
     return (
-      <div className="w-full bg-transparent text-slate-900 dark:text-white min-h-screen pb-28 p-3 sm:p-4">
+      <div className="w-full bg-transparent text-slate-900 dark:text-white min-h-screen pb-36 px-3.5 sm:px-6 py-3">
         <button
+          type="button"
           onClick={() => setActiveView('main')}
-          className="mb-4 px-3.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white rounded-xl text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
+          className="mb-4 min-h-[44px] px-4 m3-sub-card text-slate-800 dark:text-white rounded-full text-xs font-bold flex items-center gap-2 cursor-pointer m3-expressive-bounce"
         >
-          <ArrowLeft size={14} />
+          <ArrowLeft size={15} />
           <span>Back to You</span>
         </button>
         <YouTubeLikedVideos
@@ -172,15 +176,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     );
   }
 
-  // Sub-view: Full History (Application Main Theme)
+  // Sub-view: Full History
   if (activeView === 'history') {
     return (
-      <div className="w-full bg-transparent text-slate-900 dark:text-white min-h-screen pb-28 p-3 sm:p-4">
+      <div className="w-full bg-transparent text-slate-900 dark:text-white min-h-screen pb-36 px-3.5 sm:px-6 py-3">
         <button
+          type="button"
           onClick={() => setActiveView('main')}
-          className="mb-4 px-3.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white rounded-xl text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
+          className="mb-4 min-h-[44px] px-4 m3-sub-card text-slate-800 dark:text-white rounded-full text-xs font-bold flex items-center gap-2 cursor-pointer m3-expressive-bounce"
         >
-          <ArrowLeft size={14} />
+          <ArrowLeft size={15} />
           <span>Back to You</span>
         </button>
         <YouTubeHistory
@@ -200,10 +205,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     );
   }
 
-  // Sub-view: Playlist Detail (Application Main Theme)
+  // Sub-view: Playlist Detail
   if (selectedPlaylist) {
     return (
-      <div className="w-full bg-transparent text-slate-900 dark:text-white min-h-screen pb-28 p-3 sm:p-4">
+      <div className="w-full bg-transparent text-slate-900 dark:text-white min-h-screen pb-36 px-3.5 sm:px-6 py-3">
         <YouTubePlaylistDetail
           playlist={selectedPlaylist}
           onBack={() => setSelectedPlaylistId(null)}
@@ -211,7 +216,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           onDownload={onDownload}
           onDownloadPlaylist={onDownloadPlaylist}
           currentTrackId={currentTrackId}
-          isFavorite={(t) => favorites.some(f => f.id === t.id)}
+          isFavorite={(t) => favorites.some((f) => f.id === t.id)}
           onToggleFavorite={onToggleFavorite}
           onRemoveTrackFromPlaylist={onRemoveTrackFromPlaylist}
           onUpdatePlaylist={onUpdatePlaylist}
@@ -226,66 +231,69 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   }
 
   return (
-    <div className="w-full bg-transparent text-slate-900 dark:text-white min-h-screen pb-28 px-3 sm:px-4 py-3 select-none space-y-4 sm:space-y-5 animate-fade-in">
-      
-      {/* 1. PROFILE HEADER CARD (iOS Liquid Glass Card) */}
-      <div className="ios-glass-card rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
+    <div className="w-full bg-transparent text-slate-900 dark:text-white min-h-screen pb-44 sm:pb-48 px-0 py-0 select-none space-y-2.5 animate-fade-in">
+      {/* ========================================================================= */}
+      {/* SECTION 1: MATERIAL 3 EXPRESSIVE PROFILE & ACCOUNT NAVIGATION SECTION     */}
+      {/* ========================================================================= */}
+      <section className="m3-edge-section border-t-0 px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4">
         <div className="flex items-center gap-4">
-          {/* Avatar with Rose Gradient Glow */}
           {userPhoto && userPhoto.trim() ? (
-            <img 
-              src={userPhoto} 
-              alt={userName} 
-              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover ring-2 ring-rose-500/50 shadow-md shrink-0" 
+            <img
+              src={userPhoto}
+              alt={userName}
+              referrerPolicy="no-referrer"
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-[22px] object-cover border-2 border-rose-500/40 shadow-md shrink-0"
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
               }}
             />
           ) : (
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-rose-600 via-red-600 to-amber-500 text-white flex items-center justify-center text-2xl sm:text-3xl font-black shadow-md ring-2 ring-white/30 dark:ring-white/20 shrink-0">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-[22px] bg-gradient-to-tr from-rose-600 via-red-600 to-amber-500 text-white flex items-center justify-center text-2xl sm:text-3xl font-black shadow-md border-2 border-white/30 dark:border-white/15 shrink-0">
               {initialLetter}
             </div>
           )}
 
-          {/* Name & Handle & Account Info */}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate">
                 {userName}
               </h2>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-rose-500/15 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-[10px] font-bold">
-                <ShieldCheck size={11} className="text-rose-500" />
-                <span>Verified Account</span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[10px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-rose-500/20 text-[10px] font-bold">
+                <ShieldCheck size={12} className="text-rose-500" />
+                <span>Verified</span>
               </span>
             </div>
-            
+
             <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-300 font-medium mt-0.5 truncate">
               {userHandle}
               {validEmail ? (
                 <>
-                  <span className="text-slate-400 dark:text-zinc-600 mx-1">•</span>
-                  <span className="text-rose-600 dark:text-rose-400 font-mono">{validEmail}</span>
+                  <span className="text-slate-400 dark:text-zinc-600 mx-1.5">·</span>
+                  <span className="text-rose-600 dark:text-rose-400 font-mono">
+                    {validEmail}
+                  </span>
                 </>
               ) : null}
             </p>
 
-            <div className="flex items-center gap-2 mt-2 flex-wrap">
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-500/15 border border-emerald-500/25 px-2.5 py-0.5 rounded-lg">
-                <span className="w-1.5 h-1.5 rounded-xs bg-emerald-500 animate-pulse" />
-                Real-Time Sync Connected
+            <div className="flex items-center gap-2.5 mt-1.5 flex-wrap text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                <Wifi size={12} />
+                <span>Real-Time Sync Connected</span>
               </span>
-
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-rose-700 dark:text-rose-400 bg-rose-500/15 border border-rose-500/25 px-2.5 py-0.5 rounded-lg">
-                <Zap size={11} className="fill-current text-rose-500" />
-                <span>Default: 144p Data Saver</span>
+              <span>·</span>
+              <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400">
+                <Zap size={12} className="fill-current" />
+                <span>Default: {videoQuality || '144p'} Data Saver</span>
               </span>
             </div>
           </div>
         </div>
 
-        {/* PILL ACTION BUTTONS (iOS Liquid Glass Pills) */}
+        {/* M3 Tonal Action Strip */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
           <button
+            type="button"
             onClick={() => {
               if (onOpenChannelDetails) {
                 onOpenChannelDetails(userName);
@@ -293,69 +301,78 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 onShowToast(`Viewing channel for ${userName}`, 'info');
               }
             }}
-            className="px-3.5 py-1.5 rounded-xl ios-glass-pill text-slate-800 dark:text-white text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer active:scale-95 shadow-xs"
+            className="min-h-[40px] px-4 rounded-[16px] m3-sub-card text-slate-800 dark:text-white text-xs font-bold m3-expressive-bounce shrink-0 cursor-pointer whitespace-nowrap"
           >
             View channel
           </button>
 
           <button
-            onClick={() => onShowToast('Ai Music Stream Premium is active with Ad-Free playback', 'success')}
-            className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer active:scale-95 flex items-center gap-1.5 shadow-md shadow-rose-600/25"
+            type="button"
+            onClick={() =>
+              onShowToast(
+                'Ai Music Stream Premium is active with Ad-Free playback',
+                'success'
+              )
+            }
+            className="min-h-[40px] px-4 rounded-[16px] bg-gradient-to-r from-rose-600 to-red-600 text-white text-xs font-bold m3-expressive-bounce shrink-0 cursor-pointer flex items-center gap-1.5 shadow-sm shadow-rose-600/25 whitespace-nowrap"
           >
             <Sparkles size={13} className="fill-white" />
             <span>Get Premium</span>
           </button>
 
           <button
+            type="button"
             onClick={onOpenAuthModal}
-            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer active:scale-95 flex items-center gap-1.5 shadow-md shadow-rose-600/25"
+            className="min-h-[40px] px-4 rounded-[16px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-rose-500/25 text-xs font-bold m3-expressive-bounce shrink-0 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="white" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3z"/></svg>
+            <Play size={13} className="fill-current text-rose-600 dark:text-rose-400" />
             <span>Connect YouTube{validEmail ? ` (${validEmail})` : ''}</span>
           </button>
 
           <button
+            type="button"
             onClick={onOpenAuthModal}
-            className="px-3.5 py-1.5 rounded-xl ios-glass-pill text-slate-800 dark:text-white text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer active:scale-95 shadow-xs"
+            className="min-h-[40px] px-4 rounded-[16px] m3-sub-card text-slate-800 dark:text-white text-xs font-bold m3-expressive-bounce shrink-0 cursor-pointer whitespace-nowrap"
           >
             Switch account
           </button>
 
-          {/* Share & Deployment Status Button */}
           {onOpenShareModal && (
             <button
+              type="button"
               onClick={onOpenShareModal}
-              className="px-3.5 py-1.5 rounded-xl ios-glass-pill text-slate-800 dark:text-white text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer active:scale-95 shadow-xs flex items-center gap-1.5 hover:text-rose-600 dark:hover:text-rose-400"
+              className="min-h-[40px] px-4 rounded-[16px] m3-sub-card text-slate-800 dark:text-white text-xs font-bold m3-expressive-bounce shrink-0 cursor-pointer flex items-center gap-1.5 hover:text-rose-600 dark:hover:text-rose-400 whitespace-nowrap"
               title="View Deployment Status & Live Sharing Link"
             >
               <Share2 size={13} className="text-rose-500" />
-              <span>Share App & Deploy</span>
+              <span>Share App</span>
             </button>
           )}
 
-          {/* Quick Data Saver Toggle Button */}
           {onToggleDataSaverMode && (
             <button
-              onClick={() => {
-                const nextState = !isDataSaverMode;
-                onToggleDataSaverMode(nextState);
-              }}
-              className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer active:scale-95 flex items-center gap-1.5 ${
+              type="button"
+              onClick={() => onToggleDataSaverMode(!isDataSaverMode)}
+              className={`min-h-[40px] px-4 rounded-[16px] text-xs font-bold m3-expressive-bounce shrink-0 cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                 isDataSaverMode
-                  ? 'bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 shadow-xs'
-                  : 'ios-glass-pill text-slate-700 dark:text-zinc-300'
+                  ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/35'
+                  : 'm3-sub-card text-slate-700 dark:text-zinc-300'
               }`}
-              title="Toggle Data Saver (144p default)"
+              title="Toggle Data Saver"
             >
-              <Zap size={13} className={isDataSaverMode ? 'fill-current text-rose-500' : 'text-zinc-400'} />
-              <span>{isDataSaverMode ? 'Data Saver: ON (144p)' : 'Data Saver: OFF'}</span>
+              <Zap
+                size={13}
+                className={isDataSaverMode ? 'fill-current text-rose-500' : 'text-zinc-400'}
+              />
+              <span>{isDataSaverMode ? 'Data Saver: ON' : 'Data Saver: OFF'}</span>
             </button>
           )}
 
           {onOpenSettings && (
             <button
+              type="button"
               onClick={onOpenSettings}
-              className="w-8 h-8 rounded-full ios-glass-button flex items-center justify-center text-slate-700 dark:text-zinc-300 transition-colors shrink-0 cursor-pointer active:scale-90"
+              className="w-10 h-10 rounded-[16px] m3-sub-card flex items-center justify-center text-slate-700 dark:text-zinc-200 shrink-0 cursor-pointer m3-expressive-bounce"
               title="Open Settings"
             >
               <Sliders size={15} />
@@ -363,129 +380,150 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           )}
         </div>
 
-        {/* SECTION NAVIGATION TABS (Overview, Liked videos, History, Playlists) */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2 border-t border-black/5 dark:border-white/10">
+        {/* Section Navigation Tabs (separated by hairline border) */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-3 border-t border-[var(--m3-outline-variant)]">
           <button
+            type="button"
             onClick={() => setActiveView('main')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 ${
+            className={`min-h-[40px] px-4 rounded-[16px] text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
               activeView === 'main'
-                ? 'ios-glass-pill-active font-bold shadow-sm'
-                : 'ios-glass-pill text-slate-700 dark:text-zinc-300'
+                ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
+                : 'm3-sub-card text-slate-700 dark:text-zinc-300'
             }`}
           >
             Overview
           </button>
+
           <button
+            type="button"
             onClick={() => setActiveView('liked')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
+            className={`min-h-[40px] px-4 rounded-[16px] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
               activeView === 'liked'
-                ? 'ios-glass-pill-active font-bold shadow-sm'
-                : 'ios-glass-pill text-slate-700 dark:text-zinc-300'
+                ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
+                : 'm3-sub-card text-slate-700 dark:text-zinc-300'
             }`}
           >
-            <ThumbsUp size={13} className={activeView === 'liked' ? 'fill-white' : 'fill-current text-rose-500'} />
+            <ThumbsUp size={13} className="fill-current text-rose-500" />
             <span>Liked videos</span>
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-600/20 text-rose-600 dark:text-rose-400">
+            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-rose-500/15 text-rose-600 dark:text-rose-400 tabular-nums">
               {favorites.length}
             </span>
           </button>
+
           <button
+            type="button"
             onClick={() => setActiveView('history')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
+            className={`min-h-[40px] px-4 rounded-[16px] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
               activeView === 'history'
-                ? 'ios-glass-pill-active font-bold shadow-sm'
-                : 'ios-glass-pill text-slate-700 dark:text-zinc-300'
+                ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
+                : 'm3-sub-card text-slate-700 dark:text-zinc-300'
             }`}
           >
             <Clock size={13} />
             <span>History</span>
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-slate-200 dark:bg-slate-700">
+            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-slate-200 dark:bg-zinc-700 tabular-nums">
               {displayHistory.length}
             </span>
           </button>
+
           <button
+            type="button"
             onClick={() => setActiveView('downloads')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
+            className={`min-h-[40px] px-4 rounded-[16px] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
               activeView === 'downloads'
-                ? 'ios-glass-pill-active font-bold shadow-sm'
-                : 'ios-glass-pill text-slate-700 dark:text-zinc-300'
+                ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
+                : 'm3-sub-card text-slate-700 dark:text-zinc-300'
             }`}
           >
             <Download size={13} />
             <span>Downloads</span>
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 tabular-nums">
               {downloadedTracks.length}
             </span>
           </button>
         </div>
-      </div>
+      </section>
 
-      {/* 2. APPLICATION MAIN THEME & QUALITY STATUS CARD */}
-      <div className="bg-gradient-to-r from-red-500/10 via-rose-500/5 to-amber-500/10 border border-red-500/20 dark:border-red-500/30 rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-red-600 to-rose-600 flex items-center justify-center text-white shadow-md shadow-red-600/30 shrink-0">
-            <Radio size={18} />
+      {/* ========================================================================= */}
+      {/* SECTION 2: THEME & QUALITY STATUS STRIP                                   */}
+      {/* ========================================================================= */}
+      <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 border-rose-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-[18px] bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300 border border-rose-500/25 flex items-center justify-center shrink-0">
+            <Radio size={20} />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                Application Main Theme
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
+                Playback & Theme Engine
               </span>
-              <span className="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-rose-600 text-white shadow-xs">
+              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-rose-600 text-white">
                 Ai Music Red & Rose
               </span>
             </div>
-            <p className="text-[11px] text-slate-600 dark:text-zinc-300 mt-0.5">
-              Default playback set to <span className="font-bold text-rose-600 dark:text-rose-400">144p Lowest Data Saver</span> for instantaneous, zero-lag streaming.
+            <p className="text-[11px] sm:text-xs text-slate-600 dark:text-zinc-300 mt-0.5">
+              Default playback configured for smooth streaming with{' '}
+              <span className="font-bold text-rose-600 dark:text-rose-400">
+                {videoQuality || '144p'}
+              </span>{' '}
+              active profile.
             </p>
           </div>
         </div>
 
         {onOpenSettings && (
           <button
+            type="button"
             onClick={onOpenSettings}
-            className="px-3.5 py-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-white text-xs font-semibold rounded-xl border border-slate-200 dark:border-white/10 transition-all shadow-xs shrink-0 cursor-pointer active:scale-95"
+            className="min-h-[40px] px-4 m3-sub-card text-slate-800 dark:text-white text-xs font-bold rounded-[16px] shrink-0 cursor-pointer m3-expressive-bounce whitespace-nowrap"
           >
             Adjust Quality Settings
           </button>
         )}
-      </div>
+      </section>
 
-      {/* 3. HISTORY SECTION */}
-      <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/80 dark:border-white/10 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs space-y-3">
-        <div 
+      {/* ========================================================================= */}
+      {/* SECTION 3: WATCH HISTORY CAROUSEL SECTION                                 */}
+      {/* ========================================================================= */}
+      <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3.5">
+        <div
           onClick={() => setActiveView('history')}
-          className="flex items-center justify-between cursor-pointer group"
+          className="flex items-center justify-between cursor-pointer group pb-3 border-b border-[var(--m3-outline-variant)]"
         >
           <div className="flex items-center gap-1.5">
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
+            <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
               History
             </h3>
-            <ChevronRight size={18} className="text-slate-400 group-hover:text-rose-600 dark:group-hover:text-rose-400 group-hover:translate-x-0.5 transition-all" />
+            <ChevronRight
+              size={18}
+              className="text-slate-400 group-hover:text-rose-600 dark:group-hover:text-rose-400 group-hover:translate-x-0.5 transition-all"
+            />
           </div>
-          <span className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:text-rose-500 hover:underline">
+          <span className="text-xs font-bold text-rose-600 dark:text-rose-400">
             View all
           </span>
         </div>
 
-        {/* Horizontal Carousel of History Tracks */}
         {displayHistory.length > 0 ? (
-          <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-2 px-2 py-1">
+          <div className="flex gap-3 overflow-x-auto no-scrollbar py-0.5">
             {displayHistory.slice(0, 15).map((item, idx) => {
               const ytid = extractYouTubeId(item.id || item.youtubeUrl || '');
-              const thumbUrl = ytid && ytid.length === 11 
-                ? `https://i.ytimg.com/vi/${ytid}/hqdefault.jpg`
-                : (item.thumbnail && !item.thumbnail.includes('unsplash') ? item.thumbnail : `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`);
+              const thumbUrl =
+                ytid && ytid.length === 11
+                  ? `https://i.ytimg.com/vi/${ytid}/hqdefault.jpg`
+                  : item.thumbnail && !item.thumbnail.includes('unsplash')
+                  ? item.thumbnail
+                  : `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`;
+
               return (
                 <div
                   key={`hist-${item.id || idx}-${idx}`}
                   onClick={() => onPlay(item)}
-                  className="w-40 sm:w-44 shrink-0 space-y-2 cursor-pointer group"
+                  className="m3-sub-card p-2 rounded-[20px] w-44 sm:w-48 shrink-0 space-y-2 cursor-pointer group"
                 >
-                  {/* 16:9 Thumbnail with Duration Tag */}
-                  <div className="aspect-video w-full rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/10 relative shadow-xs">
+                  <div className="aspect-video w-full rounded-[14px] overflow-hidden bg-slate-900 border border-[var(--m3-outline-variant)] relative">
                     {idx === 0 && (
-                      <span className="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded bg-red-600/90 text-white text-[9px] font-extrabold uppercase tracking-wider shadow-sm flex items-center gap-1 backdrop-blur-xs">
+                      <span className="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[9px] font-black uppercase tracking-wider flex items-center gap-1">
                         <Tv size={10} />
                         Last Played
                       </span>
@@ -493,6 +531,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     <img
                       src={thumbUrl}
                       alt={item.title}
+                      referrerPolicy="no-referrer"
                       onError={(e) => {
                         if (ytid) {
                           (e.target as HTMLImageElement).src = `https://i.ytimg.com/vi/${ytid}/mqdefault.jpg`;
@@ -500,18 +539,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                    <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
                       <div className="w-8 h-8 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-md">
                         <Play size={14} className="fill-white translate-x-0.5" />
                       </div>
                     </div>
-                    <span className="absolute bottom-1.5 right-1.5 bg-black/80 backdrop-blur-xs text-white text-[10px] font-mono px-1.5 py-0.5 rounded border border-white/10">
+                    <span className="absolute bottom-1.5 right-1.5 bg-black/85 text-white text-[10px] font-mono px-1.5 py-0.5 rounded tabular-nums">
                       {item.duration || '3:30'}
                     </span>
                   </div>
 
-                  {/* Title & Channel */}
-                  <div className="flex items-start justify-between gap-1">
+                  <div className="flex items-start justify-between gap-1 px-0.5">
                     <div className="min-w-0 flex-1">
                       <h4 className="text-xs font-semibold text-slate-900 dark:text-white leading-snug line-clamp-2 group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
                         {item.title}
@@ -526,7 +564,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         e.stopPropagation();
                         if (onOpenMetadata) onOpenMetadata(item);
                       }}
-                      className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-full transition-colors"
+                      className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-full transition-colors shrink-0"
                     >
                       <MoreVertical size={14} />
                     </button>
@@ -536,37 +574,44 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             })}
           </div>
         ) : (
-          <div className="py-6 px-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-white/5 text-center">
-            <p className="text-xs font-semibold text-slate-600 dark:text-zinc-300">No watch history yet</p>
-            <p className="text-[11px] text-slate-500 dark:text-zinc-500 mt-0.5">Videos you watch stream with 144p low data saver by default and are saved here in real-time.</p>
+          <div className="m3-sub-card py-7 px-4 rounded-[20px] text-center">
+            <p className="text-xs font-bold text-slate-700 dark:text-zinc-200">
+              No watch history yet
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+              Videos you watch are saved here automatically in real-time.
+            </p>
           </div>
         )}
-      </div>
+      </section>
 
-
-      {/* 4. PLAYLISTS SECTION */}
-      <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/80 dark:border-white/10 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-            Playlists
+      {/* ========================================================================= */}
+      {/* SECTION 4: PLAYLISTS & COLLECTIONS SECTION                                */}
+      {/* ========================================================================= */}
+      <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--m3-outline-variant)]">
+          <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+            Playlists & Collections
           </h3>
           <button
+            type="button"
             onClick={() => setShowCreateModal(true)}
-            className="flex items-center gap-1 text-xs font-bold text-rose-600 dark:text-rose-400 hover:text-rose-500 transition-colors cursor-pointer"
+            className="min-h-[40px] px-3.5 rounded-[16px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-rose-500/25 flex items-center gap-1.5 text-xs font-bold cursor-pointer m3-expressive-bounce whitespace-nowrap"
           >
-            <Plus size={16} />
+            <Plus size={15} />
             <span>New playlist</span>
           </button>
         </div>
 
-        {/* Filter Chips Bar */}
+        {/* M3 Segmented Filter Bar */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
           <button
+            type="button"
             onClick={() => setActiveFilter('recents')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${
-              activeFilter === 'recents' 
-                ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-md shadow-red-600/30' 
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-white/10'
+            className={`min-h-[40px] px-4 rounded-[16px] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+              activeFilter === 'recents'
+                ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
+                : 'm3-sub-card text-slate-700 dark:text-zinc-300'
             }`}
           >
             <span>Recents</span>
@@ -574,82 +619,86 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveFilter('playlists')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-              activeFilter === 'playlists' 
-                ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-md shadow-red-600/30' 
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-white/10'
+            className={`min-h-[40px] px-4 rounded-[16px] text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+              activeFilter === 'playlists'
+                ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
+                : 'm3-sub-card text-slate-700 dark:text-zinc-300'
             }`}
           >
             Playlists
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveView('liked')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`min-h-[40px] px-4 rounded-[16px] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
               activeView === 'liked'
-                ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-md shadow-red-600/30' 
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-white/10'
+                ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
+                : 'm3-sub-card text-slate-700 dark:text-zinc-300'
             }`}
           >
             <ThumbsUp size={12} className="fill-current text-rose-500" />
-            <span>Liked ({favorites.length})</span>
+            <span className="tabular-nums">Liked ({favorites.length})</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveFilter('music')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-              activeFilter === 'music' 
-                ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-md shadow-red-600/30' 
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-white/10'
+            className={`min-h-[40px] px-4 rounded-[16px] text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+              activeFilter === 'music'
+                ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
+                : 'm3-sub-card text-slate-700 dark:text-zinc-300'
             }`}
           >
             Music
           </button>
         </div>
 
-        {/* Playlist Items List */}
-        <div className="space-y-3 divide-y divide-slate-100 dark:divide-white/5">
-          
+        {/* Bordered M3 Playlist Rows */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
           {/* ITEM 1: Liked videos */}
           <div
             onClick={() => setActiveView('liked')}
-            className="pt-2 flex items-center justify-between gap-3 group cursor-pointer"
+            className="m3-sub-card p-3 rounded-[20px] flex items-center justify-between gap-3 group cursor-pointer"
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              {/* Stacked Thumbnail with Thumbs Up Badge */}
-              <div className="w-28 sm:w-32 aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/10 relative shrink-0 shadow-xs">
-                <img
-                  src={
-                    favorites[0] 
-                      ? (extractYouTubeId(favorites[0].id || favorites[0].youtubeUrl || '') 
-                          ? `https://i.ytimg.com/vi/${extractYouTubeId(favorites[0].id || favorites[0].youtubeUrl || '')}/hqdefault.jpg` 
-                          : favorites[0].thumbnail)
-                      : 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=300&auto=format&fit=crop'
-                  }
-                  alt="Liked videos"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-                <div className="absolute inset-0 bg-rose-950/40 flex items-center justify-center">
+              <div className="w-28 sm:w-32 aspect-video rounded-[14px] overflow-hidden bg-gradient-to-br from-rose-600 via-red-600 to-amber-500 border border-[var(--m3-outline-variant)] relative shrink-0 flex items-center justify-center">
+                {favorites[0] ? (
+                  <img
+                    src={
+                      extractYouTubeId(favorites[0].id || favorites[0].youtubeUrl || '')
+                        ? `https://i.ytimg.com/vi/${extractYouTubeId(
+                            favorites[0].id || favorites[0].youtubeUrl || ''
+                          )}/hqdefault.jpg`
+                        : favorites[0].thumbnail
+                    }
+                    alt="Liked videos"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                ) : null}
+                <div className="absolute inset-0 bg-rose-950/35 flex items-center justify-center">
                   <ThumbsUp size={18} className="fill-white text-white" />
                 </div>
-                <span className="absolute bottom-1 right-1.5 bg-black/80 backdrop-blur-xs text-white text-[10px] font-bold px-1.5 py-0.5 rounded border border-white/10">
+                <span className="absolute bottom-1 right-1.5 bg-black/80 text-white text-[10px] font-bold px-1.5 py-0.5 rounded tabular-nums">
                   {favorites.length}
                 </span>
               </div>
 
-              {/* Title & Metadata */}
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors truncate">
                     Liked videos
                   </h4>
-                  <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-600/15 text-rose-600 dark:text-rose-400">
-                    Live
+                  <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                    Auto
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                  Auto-updated • {favorites.length} video{favorites.length === 1 ? '' : 's'}
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                  Auto-updated · {favorites.length}{' '}
+                  {favorites.length === 1 ? 'video' : 'videos'}
                 </p>
                 {favorites[0] && (
                   <p className="text-[11px] text-rose-600 dark:text-rose-400 truncate mt-0.5 font-medium">
@@ -665,7 +714,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 e.stopPropagation();
                 onShowToast('Liked videos playlist options', 'info');
               }}
-              className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-full transition-colors"
+              className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-full transition-colors shrink-0"
             >
               <MoreVertical size={18} />
             </button>
@@ -673,55 +722,48 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
           {/* ITEM 2: Downloads */}
           <div
-            onClick={() => {
-              setActiveView('downloads');
-            }}
-            className="pt-3 flex items-center justify-between gap-3 group cursor-pointer"
+            onClick={() => setActiveView('downloads')}
+            className="m3-sub-card p-3 rounded-[20px] flex items-center justify-between gap-3 group cursor-pointer"
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              {/* Stacked Thumbnail with Download Down-Arrow Badge */}
-              <div className="w-28 sm:w-32 aspect-video rounded-xl overflow-hidden bg-slate-900 border border-slate-200 dark:border-white/10 relative shrink-0 shadow-xs">
+              <div className="w-28 sm:w-32 aspect-video rounded-[14px] overflow-hidden bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 border border-[var(--m3-outline-variant)] relative shrink-0 flex items-center justify-center">
                 {downloadedTracks.length > 0 && downloadedTracks[0].thumbnail ? (
                   <img
                     src={downloadedTracks[0].thumbnail}
                     alt="Downloads"
+                    referrerPolicy="no-referrer"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                   />
-                ) : (
-                  <img
-                    src="https://images.unsplash.com/photo-1518895949257-7621c3c786d7?w=300&auto=format&fit=crop"
-                    alt="Downloads"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                  />
-                )}
-                <div className="absolute inset-0 bg-red-950/40 flex items-center justify-center group-hover:bg-red-950/20 transition-colors">
+                ) : null}
+                <div className="absolute inset-0 bg-emerald-950/35 flex items-center justify-center">
                   <Download size={20} className="text-white drop-shadow-md" />
                 </div>
-                <span className="absolute bottom-1 right-1.5 bg-emerald-600/90 backdrop-blur-xs text-white text-[9px] font-bold px-1.5 py-0.5 rounded border border-white/10">
-                  {downloadedTracks.length > 0 ? `${downloadedTracks.length} Offline` : 'Offline'}
+                <span className="absolute bottom-1 right-1.5 bg-emerald-700/95 text-white text-[9px] font-bold px-1.5 py-0.5 rounded tabular-nums">
+                  {downloadedTracks.length > 0
+                    ? `${downloadedTracks.length} Offline`
+                    : 'Offline'}
                 </span>
               </div>
 
-              {/* Title & Metadata */}
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-red-600 dark:group-hover:text-red-400 transition-colors truncate">
+                  <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors truncate">
                     Downloads
                   </h4>
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
                     Ready
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 truncate">
-                  {downloadedTracks.length > 0 
-                    ? `${downloadedTracks.length} tracks • Saved to device` 
-                    : 'Saved on device • 144p data saver ready'}
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 truncate tabular-nums">
+                  {downloadedTracks.length > 0
+                    ? `${downloadedTracks.length} tracks · Saved to device`
+                    : 'Saved on device · High quality ready'}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-red-600 dark:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity hidden sm:inline">
+            <div className="flex items-center gap-1 shrink-0">
+              <span className="text-xs font-bold text-rose-600 dark:text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity hidden sm:inline">
                 Open
               </span>
               <button
@@ -730,7 +772,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   e.stopPropagation();
                   setActiveView('downloads');
                 }}
-                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-full transition-colors"
+                className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-full transition-colors"
               >
                 <ChevronRight size={18} />
               </button>
@@ -743,32 +785,35 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               if (playlists.length > 0) {
                 setSelectedPlaylistId(playlists[0].id);
               } else {
-                onCreatePlaylist("Song", "Public Playlist");
-                onShowToast("Opened playlist: Song", "info");
+                onCreatePlaylist('Song', 'Public Playlist');
+                onShowToast('Opened playlist: Song', 'info');
               }
             }}
-            className="pt-3 flex items-center justify-between gap-3 group cursor-pointer"
+            className="m3-sub-card p-3 rounded-[20px] flex items-center justify-between gap-3 group cursor-pointer"
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              {/* Thumbnail with Playlist Icon Overlay */}
-              <div className="w-28 sm:w-32 aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/10 relative shrink-0 shadow-xs">
-                <img
-                  src="https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&auto=format&fit=crop"
-                  alt="Song"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-                <div className="absolute right-0 top-0 bottom-0 w-10 bg-slate-900/80 backdrop-blur-xs border-l border-white/10 flex items-center justify-center">
+              <div className="w-28 sm:w-32 aspect-video rounded-[14px] overflow-hidden bg-gradient-to-br from-indigo-600 via-violet-600 to-rose-600 border border-[var(--m3-outline-variant)] relative shrink-0 flex items-center justify-center">
+                {playlists[0]?.tracks?.[0]?.thumbnail ? (
+                  <img
+                    src={playlists[0].tracks[0].thumbnail}
+                    alt="Song"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                ) : (
+                  <Music2 size={24} className="text-white/90" />
+                )}
+                <div className="absolute right-0 top-0 bottom-0 w-10 bg-slate-950/75 border-l border-white/15 flex items-center justify-center">
                   <ListPlus size={16} className="text-white" />
                 </div>
               </div>
 
-              {/* Title & Metadata */}
               <div className="min-w-0">
                 <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors truncate">
                   Song
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                  Public • Playlist
+                  Public · Playlist
                 </p>
               </div>
             </div>
@@ -779,7 +824,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 e.stopPropagation();
                 onShowToast('Playlist options for Song', 'info');
               }}
-              className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-full transition-colors"
+              className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-full transition-colors shrink-0"
             >
               <MoreVertical size={18} />
             </button>
@@ -788,23 +833,30 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           {/* Dynamic User Playlists */}
           {playlists.map((playlist, idx) => {
             if (playlist.name === 'Song') return null;
-            const coverThumb = playlist.tracks[0]?.thumbnail || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&auto=format&fit=crop';
+            const coverThumb = playlist.tracks[0]?.thumbnail || '';
 
             return (
               <div
                 key={`lib-playlist-${playlist.id}-${idx}`}
                 onClick={() => setSelectedPlaylistId(playlist.id)}
-                className="pt-3 flex items-center justify-between gap-3 group cursor-pointer"
+                className="m3-sub-card p-3 rounded-[20px] flex items-center justify-between gap-3 group cursor-pointer"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-28 sm:w-32 aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/10 relative shrink-0 shadow-xs">
-                    <img
-                      src={coverThumb}
-                      alt={playlist.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <div className="absolute right-0 top-0 bottom-0 w-10 bg-slate-900/80 backdrop-blur-xs border-l border-white/10 flex flex-col items-center justify-center text-white">
-                      <span className="text-[10px] font-bold">{playlist.tracks.length}</span>
+                  <div className="w-28 sm:w-32 aspect-video rounded-[14px] overflow-hidden bg-gradient-to-br from-slate-800 via-zinc-800 to-rose-900 border border-[var(--m3-outline-variant)] relative shrink-0 flex items-center justify-center">
+                    {coverThumb ? (
+                      <img
+                        src={coverThumb}
+                        alt={playlist.name}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <Music2 size={22} className="text-rose-300" />
+                    )}
+                    <div className="absolute right-0 top-0 bottom-0 w-10 bg-slate-950/75 border-l border-white/15 flex flex-col items-center justify-center text-white">
+                      <span className="text-[10px] font-bold tabular-nums">
+                        {playlist.tracks.length}
+                      </span>
                       <ListPlus size={14} />
                     </div>
                   </div>
@@ -813,8 +865,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors truncate">
                       {playlist.name}
                     </h4>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                      Playlist • {playlist.tracks.length} {playlist.tracks.length === 1 ? 'video' : 'videos'}
+                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                      Playlist · {playlist.tracks.length}{' '}
+                      {playlist.tracks.length === 1 ? 'video' : 'videos'}
                     </p>
                   </div>
                 </div>
@@ -826,7 +879,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     onDeletePlaylist(playlist.id);
                     onShowToast('Playlist removed', 'info');
                   }}
-                  className="p-2 text-slate-400 hover:text-red-500 rounded-full transition-colors"
+                  className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-rose-500 rounded-full transition-colors shrink-0"
                   title="Delete playlist"
                 >
                   <Trash2 size={16} />
@@ -834,24 +887,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               </div>
             );
           })}
-
         </div>
-      </div>
+      </section>
 
       {/* Create Playlist Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 select-none animate-fade-in">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 flex items-center justify-center text-white">
-                <ListPlus size={16} />
+          <div className="w-full max-w-md bg-[var(--m3-surface-container-low)] dark:bg-zinc-900 border-[1.5px] border-[var(--m3-outline)] rounded-[28px] p-5 sm:p-6 shadow-2xl space-y-4">
+            <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-[14px] bg-gradient-to-r from-rose-600 to-red-600 flex items-center justify-center text-white">
+                <ListPlus size={17} />
               </div>
               <span>Create Custom Playlist</span>
             </h3>
 
             <form onSubmit={handleCreate} className="space-y-3">
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 block mb-1">
+                <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block mb-1">
                   Playlist Title
                 </label>
                 <input
@@ -860,12 +912,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   value={newPlaylistName}
                   onChange={(e) => setNewPlaylistName(e.target.value)}
                   placeholder="e.g. My Favorite Hits"
-                  className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+                  className="w-full h-11 px-3.5 bg-[var(--m3-surface-container-lowest)] dark:bg-zinc-800 border border-[var(--m3-outline-variant)] rounded-[16px] text-xs font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-rose-500"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 block mb-1">
+                <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block mb-1">
                   Description (Optional)
                 </label>
                 <input
@@ -873,7 +925,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   value={newPlaylistDesc}
                   onChange={(e) => setNewPlaylistDesc(e.target.value)}
                   placeholder="e.g. Hand-picked songs for chill vibes"
-                  className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+                  className="w-full h-11 px-3.5 bg-[var(--m3-surface-container-lowest)] dark:bg-zinc-800 border border-[var(--m3-outline-variant)] rounded-[16px] text-xs font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-rose-500"
                 />
               </div>
 
@@ -881,13 +933,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="flex-1 py-2.5 text-xs font-bold text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+                  className="flex-1 min-h-[44px] text-xs font-bold text-slate-700 dark:text-zinc-300 m3-sub-card rounded-[16px] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2.5 text-xs font-bold text-white bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 rounded-xl shadow-md shadow-red-600/30 transition-all cursor-pointer active:scale-95"
+                  className="flex-1 min-h-[44px] text-xs font-bold text-white bg-gradient-to-r from-rose-600 to-red-600 rounded-[16px] shadow-md shadow-rose-600/25 m3-expressive-bounce cursor-pointer"
                 >
                   Create
                 </button>
@@ -896,7 +948,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         </div>
       )}
-
     </div>
   );
 };

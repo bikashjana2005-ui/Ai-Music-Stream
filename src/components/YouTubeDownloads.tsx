@@ -40,10 +40,9 @@ export const YouTubeDownloads: React.FC<YouTubeDownloadsProps> = ({
   const audioCount = downloadedTracks.filter(t => t.format === 'mp3').length;
   const videoCount = downloadedTracks.filter(t => t.format === 'mp4').length;
   
-  // Estimate: audio ~4MB, video (144p data saver) ~12MB, standard video ~35MB
+  // Estimate: audio ~4MB, video ~28MB
   const totalSizeMB = downloadedTracks.reduce((acc, t) => {
     if (t.format === 'mp3') return acc + 4.2;
-    if (t.quality === '144p') return acc + 11.5;
     return acc + 28;
   }, 0);
   const formattedSize = totalSizeMB > 1024 ? `${(totalSizeMB / 1024).toFixed(1)} GB` : `${Math.round(totalSizeMB)} MB`;
@@ -142,7 +141,7 @@ export const YouTubeDownloads: React.FC<YouTubeDownloadsProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                {audioCount} audio {audioCount === 1 ? 'track' : 'tracks'} • {videoCount} video {videoCount === 1 ? 'stream' : 'streams'} (144p data saver)
+                {audioCount} audio {audioCount === 1 ? 'track' : 'tracks'} • {videoCount} video {videoCount === 1 ? 'stream' : 'streams'}
               </p>
             </div>
           </div>
@@ -314,7 +313,7 @@ export const YouTubeDownloads: React.FC<YouTubeDownloadsProps> = ({
                       {track.format === 'mp3' ? 'MP3 • Audio' : 'MP4 • Video'}
                     </span>
                     <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      {track.quality || '144p Saver'}
+                      {track.quality || '720p HD'}
                     </span>
                     <span className="text-[9px] text-slate-400 dark:text-zinc-500 hidden sm:inline">
                       Saved offline
@@ -403,14 +402,14 @@ export const YouTubeDownloads: React.FC<YouTubeDownloadsProps> = ({
             <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
               {searchQuery 
                 ? `No downloaded tracks matched "${searchQuery}". Try clearing your search.`
-                : 'Download your favorite songs and videos in 144p data saver mode to play offline anywhere without consuming mobile data.'}
+                : 'Download your favorite songs and videos in HD quality to play offline anywhere without consuming mobile data.'}
             </p>
           </div>
 
           <div className="pt-2 flex items-center justify-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1 px-3 py-1 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-full text-xs font-bold border border-rose-200 dark:border-rose-500/30">
               <Zap size={12} className="fill-current" />
-              <span>144p Default Saver: ~10MB per video</span>
+              <span>720p HD Standard: Instant Offline Playback</span>
             </span>
           </div>
         </div>

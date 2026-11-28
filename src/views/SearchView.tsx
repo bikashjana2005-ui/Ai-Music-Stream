@@ -562,6 +562,22 @@ export const SearchView: React.FC<SearchViewProps> = ({
     inputRef.current?.blur();
   };
 
+  const handleClearHistory = () => {
+    setSearchHistory([]);
+    try {
+      localStorage.removeItem('aura_search_history');
+    } catch {}
+    onShowToast('Search history cleared', 'info');
+  };
+
+  const handleRemoveHistoryItem = (termToRemove: string) => {
+    const updated = searchHistory.filter(item => item !== termToRemove);
+    setSearchHistory(updated);
+    try {
+      localStorage.setItem('aura_search_history', JSON.stringify(updated));
+    } catch {}
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const itemsCount = searchHistory.length + autoSuggestions.length;
 
@@ -592,24 +608,30 @@ export const SearchView: React.FC<SearchViewProps> = ({
   const isResultsMode = hasSubmitted && query.trim().length > 0;
 
   return (
-    <div className="space-y-4 animate-fade-in pb-28 w-full max-w-full mx-auto relative min-h-screen text-gray-900 dark:text-gray-100">
-      {/* YouTube Top Search Bar Header (Docked cleanly below Header Navbar without overlying) */}
-      <div ref={searchContainerRef} className="sticky top-14 z-30 pt-1.5 pb-2.5 bg-gray-50/95 dark:bg-[#0f0f0f]/95 backdrop-blur-xl border-b border-gray-200/70 dark:border-white/10 transition-all">
-        <div className="flex items-center gap-2 sm:gap-2.5">
-          
-          {/* Back Navigation Arrow (Clears search & returns to Discovery) */}
+    <div className="space-y-2.5 animate-fade-in pb-44 sm:pb-48 w-full px-0 relative min-h-screen text-slate-900 dark:text-gray-100">
+      {/* MATERIAL 3 EXPRESSIVE EDGE-TO-EDGE SEARCH BAR SECTION */}
+      <div
+        ref={searchContainerRef}
+        className="sticky top-14 z-30 pt-0 pb-0 bg-transparent transition-all w-full"
+      >
+        <div className="m3-edge-section border-t-0 px-3 sm:px-6 lg:px-8 py-2.5 flex items-center gap-2 backdrop-blur-xl">
+          {/* Back Navigation Arrow */}
           <button
             type="button"
             onClick={handleBackToDiscovery}
-            className="w-10 h-10 rounded-xl flex items-center justify-center transition-all shrink-0 cursor-pointer text-gray-700 dark:text-gray-300 hover:bg-gray-200/60 dark:hover:bg-gray-800/60 active:scale-95"
+            className="w-11 h-11 rounded-[16px] m3-sub-card m3-expressive-bounce flex items-center justify-center shrink-0 cursor-pointer text-slate-700 dark:text-zinc-200 hover:text-rose-600 dark:hover:text-rose-400"
             title="Back"
           >
-            <ArrowLeft size={22} />
+            <ArrowLeft size={20} />
           </button>
 
           {/* Main Search Input Container */}
-          <form onSubmit={handleSubmit} className="relative flex-1">
+          <form onSubmit={handleSubmit} className="relative flex-1 min-w-0">
             <div className="relative flex items-center">
+              <Search
+                size={16}
+                className="absolute left-3.5 text-slate-400 dark:text-zinc-500 pointer-events-none"
+              />
               <input
                 ref={inputRef}
                 type="text"
@@ -624,11 +646,10 @@ export const SearchView: React.FC<SearchViewProps> = ({
                   setShowDropdown(true);
                 }}
                 onKeyDown={handleKeyDown}
-                placeholder="Search YouTube"
-                className="w-full pl-4 pr-12 py-2 sm:py-2.5 focus:outline-none font-normal text-[16px] sm:text-[17px] transition-all bg-white/70 dark:bg-white/10 backdrop-blur-2xl text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-zinc-400 rounded-xl border border-black/10 dark:border-white/20 focus:border-red-500 focus:ring-2 focus:ring-red-500/30 shadow-[0_8px_24px_rgba(0,0,0,0.06),inset_0_1px_1.5px_rgba(255,255,255,0.4)]"
+                placeholder="Search YouTube music & videos"
+                className="w-full h-11 pl-10 pr-11 focus:outline-none font-medium text-[15px] sm:text-[16px] transition-colors bg-[var(--m3-surface-container-lowest)] dark:bg-[var(--m3-surface-container-high)] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 rounded-[18px] border border-[var(--m3-outline-variant)] focus:border-rose-500"
               />
 
-              {/* Right side inner controls (Clear & Search Submit) */}
               <div className="absolute right-2 flex items-center gap-1">
                 {query && (
                   <button
@@ -640,21 +661,21 @@ export const SearchView: React.FC<SearchViewProps> = ({
                       setShowDropdown(true);
                       inputRef.current?.focus();
                     }}
-                    className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                    className="w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
                     title="Clear search"
                   >
-                    <X size={18} />
+                    <X size={17} />
                   </button>
                 )}
               </div>
             </div>
           </form>
 
-          {/* Standalone Voice Search Mic Button */}
+          {/* Standalone M3 Tonal Voice Search Mic Button */}
           <button
             type="button"
             onClick={() => setShowVoiceModal(true)}
-            className="w-10 h-10 rounded-xl flex items-center justify-center transition-all shrink-0 cursor-pointer bg-white/70 dark:bg-white/10 backdrop-blur-2xl text-gray-700 dark:text-zinc-200 border border-black/10 dark:border-white/20 hover:bg-white/90 dark:hover:bg-white/20 hover:text-red-500 active:scale-95 shadow-[0_8px_24px_rgba(0,0,0,0.06),inset_0_1px_1.5px_rgba(255,255,255,0.4)]"
+            className="w-11 h-11 rounded-[16px] flex items-center justify-center shrink-0 cursor-pointer bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300 border border-rose-500/25 m3-expressive-bounce"
             title="Search with your voice"
           >
             <Mic size={20} />
@@ -662,92 +683,95 @@ export const SearchView: React.FC<SearchViewProps> = ({
         </div>
       </div>
 
-      {/* VIEW SWITCHER: Active YouTube Search Results View OR Redesigned YouTube Search Suggestions Screen */}
+      {/* VIEW SWITCHER: Active YouTube Search Results View OR Redesigned Search Suggestions */}
       {isResultsMode ? (
-        /* 1. ACTIVE YOUTUBE SEARCH RESULTS VIEW */
-        <div className="space-y-4 animate-fade-in">
-          
-          {/* Modern Android YouTube Filter Chips Row */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
-            {/* Filter Modal Trigger Chip */}
-            <button
-              type="button"
-              onClick={() => setShowFilterModal(true)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer active:scale-95 ${
-                hasActiveCustomFilters
-                  ? 'bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-white shadow-xs border border-transparent'
-                  : 'bg-white/80 dark:bg-gray-900/80 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-800 shadow-xs'
-              }`}
-              title="Filter results"
-            >
-              <SlidersHorizontal size={13} />
-              <span>Filters</span>
-              {hasActiveCustomFilters && (
-                <span className="w-1.5 h-1.5 rounded-xs bg-white" />
-              )}
-            </button>
+        <div className="space-y-2.5 animate-fade-in">
+          {/* SECTION 1: FILTER CHIPS & TOOLBAR */}
+          <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-3">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+              <button
+                type="button"
+                onClick={() => setShowFilterModal(true)}
+                className={`min-h-[40px] px-3.5 rounded-[16px] text-xs font-bold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer m3-expressive-bounce whitespace-nowrap ${
+                  hasActiveCustomFilters
+                    ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
+                    : 'm3-sub-card text-slate-700 dark:text-zinc-200'
+                }`}
+                title="Filter results"
+              >
+                <SlidersHorizontal size={14} />
+                <span>Filters</span>
+                {hasActiveCustomFilters && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                )}
+              </button>
 
-            {[
-              { id: 'all', label: 'All' },
-              { id: 'videos', label: 'Videos' },
-              { id: 'shorts', label: 'Shorts' },
-              { id: 'playlists', label: 'Playlists' },
-              { id: 'live', label: 'Live' },
-              { id: '4k', label: '4K' },
-              { id: 'official', label: 'Official' }
-            ].map((chip) => {
-              const isSelected = 
-                (chip.id === 'all' && !hasActiveCustomFilters && activeFilter === 'all') ||
-                (chip.id === 'live' && filterOptions.liveOnly) ||
-                (chip.id === 'official' && filterOptions.officialOnly) ||
-                (chip.id === '4k' && filterOptions.hd4kOnly) ||
-                (chip.id !== 'all' && activeFilter === chip.id);
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'videos', label: 'Videos' },
+                { id: 'shorts', label: 'Shorts' },
+                { id: 'playlists', label: 'Playlists' },
+                { id: 'live', label: 'Live' },
+                { id: '4k', label: '4K' },
+                { id: 'official', label: 'Official' }
+              ].map((chip) => {
+                const isSelected =
+                  (chip.id === 'all' && !hasActiveCustomFilters && activeFilter === 'all') ||
+                  (chip.id === 'live' && filterOptions.liveOnly) ||
+                  (chip.id === 'official' && filterOptions.officialOnly) ||
+                  (chip.id === '4k' && filterOptions.hd4kOnly) ||
+                  (chip.id !== 'all' && activeFilter === chip.id);
 
-              return (
-                <button
-                  key={`yt-chip-${chip.id}`}
-                  onClick={() => {
-                    if (chip.id === 'live') {
-                      setFilterOptions(prev => ({ ...prev, liveOnly: !prev.liveOnly }));
-                    } else if (chip.id === 'official') {
-                      setFilterOptions(prev => ({ ...prev, officialOnly: !prev.officialOnly }));
-                    } else if (chip.id === '4k') {
-                      setFilterOptions(prev => ({ ...prev, hd4kOnly: !prev.hd4kOnly }));
-                    } else if (chip.id === 'all') {
-                      setActiveFilter('all');
-                      setFilterOptions({
-                        sortBy: 'relevance',
-                        type: 'all',
-                        uploadDate: 'any',
-                        duration: 'any',
-                        officialOnly: false,
-                        liveOnly: false,
-                        hd4kOnly: false
-                      });
-                    } else {
-                      setActiveFilter(chip.id as any);
-                      executeSearch(query, chip.id as any, true);
-                    }
-                  }}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 shrink-0 cursor-pointer active:scale-95 flex items-center gap-1.5 ${
-                    isSelected
-                      ? 'bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-white shadow-xs border border-transparent'
-                      : 'bg-white/80 dark:bg-gray-900/80 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-800 shadow-xs'
-                  }`}
-                >
-                  <span>{chip.label}</span>
-                </button>
-              );
-            })}
-          </div>
+                return (
+                  <button
+                    type="button"
+                    key={`yt-chip-${chip.id}`}
+                    onClick={() => {
+                      if (chip.id === 'live') {
+                        setFilterOptions((prev) => ({ ...prev, liveOnly: !prev.liveOnly }));
+                      } else if (chip.id === 'official') {
+                        setFilterOptions((prev) => ({
+                          ...prev,
+                          officialOnly: !prev.officialOnly
+                        }));
+                      } else if (chip.id === '4k') {
+                        setFilterOptions((prev) => ({ ...prev, hd4kOnly: !prev.hd4kOnly }));
+                      } else if (chip.id === 'all') {
+                        setActiveFilter('all');
+                        setFilterOptions({
+                          sortBy: 'relevance',
+                          type: 'all',
+                          uploadDate: 'any',
+                          duration: 'any',
+                          officialOnly: false,
+                          liveOnly: false,
+                          hd4kOnly: false
+                        });
+                      } else {
+                        setActiveFilter(chip.id as any);
+                        executeSearch(query, chip.id as any, true);
+                      }
+                    }}
+                    className={`min-h-[40px] px-3.5 rounded-[16px] text-xs font-bold transition-all shrink-0 cursor-pointer m3-expressive-bounce flex items-center gap-1.5 whitespace-nowrap ${
+                      isSelected
+                        ? 'bg-rose-600 text-white shadow-sm border border-rose-500'
+                        : 'm3-sub-card text-slate-700 dark:text-zinc-200'
+                    }`}
+                  >
+                    <span>{chip.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
           {/* Low Network Mode Status Banner */}
           {isLowNetworkActive && (
-            <div className="bg-indigo-950/20 dark:bg-indigo-950/40 border border-indigo-500/20 dark:border-indigo-500/30 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300 shadow-xs">
+            <section className="m3-edge-section border-indigo-500/35 bg-indigo-500/10 px-3.5 sm:px-6 lg:px-8 py-3 flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300">
               <div className="flex items-center gap-2 min-w-0">
                 <Zap size={15} className="fill-indigo-500 text-indigo-500 shrink-0" />
                 <span className="truncate">
-                  <strong>Zero-Buffer Mode Active</strong>: 144p stream & compressed previews prevent buffering.
+                  <strong>Zero-Buffer Mode Active</strong>: Optimized stream & compressed previews.
                 </span>
               </div>
               <button
@@ -757,201 +781,137 @@ export const SearchView: React.FC<SearchViewProps> = ({
                   setIsLowNetworkActive(false);
                   onShowToast('Switched to Standard HD streaming', 'info');
                 }}
-                className="text-[11px] underline font-bold hover:text-gray-900 dark:hover:text-white shrink-0 ml-2 cursor-pointer"
+                className="text-[11px] underline font-bold hover:text-slate-900 dark:hover:text-white shrink-0 ml-2 cursor-pointer"
               >
                 Disable
               </button>
-            </div>
+            </section>
           )}
 
-          {/* YouTube Shorts Shelf (Authentic Android YouTube Mobile format) */}
+          {/* SECTION 2: SHORTS SHELF */}
           {(activeFilter === 'shorts' || displayedSearchResults.length >= 4) && (
-            <div className="space-y-2 pt-1 pb-2 border-b border-white/5">
-              <div className="flex items-center justify-between px-1">
+            <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3">
+              <div className="flex items-center justify-between pb-2.5 border-b border-[var(--m3-outline-variant)]">
                 <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-md bg-red-600 flex items-center justify-center text-white shadow-xs">
-                    <Play size={11} className="fill-white ml-0.5" />
+                  <div className="w-7 h-7 rounded-[10px] bg-rose-600 flex items-center justify-center text-white shadow-xs">
+                    <Play size={12} className="fill-white ml-0.5" />
                   </div>
-                  <h3 className="text-sm font-bold text-white tracking-tight flex items-center gap-1.5">
+                  <h3 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
                     Shorts
                   </h3>
                 </div>
-                <span className="text-[11px] text-zinc-400 font-medium">Vertical Format</span>
+                <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-semibold">
+                  Vertical Format
+                </span>
               </div>
 
-              <div className="flex items-center gap-3 overflow-x-auto no-scrollbar py-1">
+              <div className="flex items-center gap-3 overflow-x-auto no-scrollbar py-0.5">
                 {displayedSearchResults.slice(0, 8).map((item, idx) => (
                   <div
                     key={`shorts-${item.id}-${idx}`}
                     onClick={() => handlePlayTrack(item)}
-                    className="relative w-36 sm:w-44 aspect-[9/16] rounded-2xl overflow-hidden bg-zinc-900 border border-white/10 shrink-0 cursor-pointer group shadow-md active:scale-95 transition-all"
+                    className="relative w-36 sm:w-44 aspect-[9/16] rounded-[20px] overflow-hidden bg-zinc-900 border-[1.5px] border-[var(--m3-outline-variant)] shrink-0 cursor-pointer group shadow-sm active:scale-95 transition-all"
                   >
                     <img
                       src={getOptimizedThumbnail(item.id, isLowNetworkActive)}
                       alt={item.title}
+                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       loading="lazy"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent flex flex-col justify-end p-2.5">
-                      <h4 className="text-xs font-semibold text-white line-clamp-2 leading-snug drop-shadow-md">
+                      <h4 className="text-xs font-semibold text-white line-clamp-2 leading-snug">
                         {item.title}
                       </h4>
-                      <div className="flex items-center justify-between mt-1.5 text-[10px] text-zinc-300">
+                      <div className="flex items-center justify-between mt-1.5 text-[10px] text-zinc-300 tabular-nums">
                         <span className="truncate">{item.views || '1.4M views'}</span>
-                        <span className="bg-red-600 text-white font-bold px-1.5 py-0.2 rounded text-[8px] tracking-wider">SHORTS</span>
+                        <span className="bg-rose-600 text-white font-bold px-1.5 py-0.5 rounded text-[8px] tracking-wider">
+                          SHORTS
+                        </span>
                       </div>
                     </div>
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           )}
 
-          <div className="flex items-center justify-between px-1">
-            <div className="space-y-0.5">
-              <h2 className="text-sm font-bold text-gray-200 flex items-center gap-2">
-                <Music2 size={16} className="text-rose-500" />
-                <span>YouTube Search Results</span>
-                <span className="text-xs font-black text-rose-500 bg-rose-500/10 px-2.5 py-0.5 rounded-full border border-rose-500/20">
-                  {displayedSearchResults.length} {displayedSearchResults.length === 1 ? 'Result' : 'Results'}
-                </span>
-              </h2>
-              <p className="text-[11px] text-gray-400 font-medium">
-                Found <span className="font-bold text-rose-400">{displayedSearchResults.length}</span> video streams for <span className="font-bold text-white">"{query}"</span>
-              </p>
-            </div>
+          {/* SECTION 3: SEARCH RESULTS SECTION */}
+          <section className="m3-edge-section px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--m3-outline-variant)]">
+              <div className="space-y-0.5 min-w-0">
+                <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                  <Music2 size={16} className="text-rose-500 shrink-0" />
+                  <span>Search Results</span>
+                  <span className="text-xs font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                    · {displayedSearchResults.length}
+                  </span>
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium truncate">
+                  Results for <span className="font-bold text-slate-900 dark:text-white">"{query}"</span>
+                </p>
+              </div>
 
-            <div className="flex items-center gap-2">
-              <div className="bg-slate-800 p-0.5 rounded-xl border border-white/10 flex items-center gap-0.5">
+              <div className="m3-sub-card p-1 rounded-[14px] flex items-center gap-0.5 shrink-0">
                 <button
+                  type="button"
                   onClick={() => handleToggleViewMode('grid')}
-                  className={`p-1.5 rounded-lg text-xs font-bold transition-all ${
+                  className={`w-9 h-9 rounded-[10px] flex items-center justify-center transition-colors cursor-pointer ${
                     viewMode === 'grid'
-                      ? 'bg-slate-700 shadow-xs'
-                      : 'text-gray-400 hover:text-white'
+                      ? 'bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300'
+                      : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
-                  style={{ color: viewMode === 'grid' ? 'var(--accent-primary)' : undefined }}
                   title="Grid View"
                 >
-                  <LayoutGrid size={14} />
+                  <LayoutGrid size={15} />
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleToggleViewMode('list')}
-                  className={`p-1.5 rounded-lg text-xs font-bold transition-all ${
+                  className={`w-9 h-9 rounded-[10px] flex items-center justify-center transition-colors cursor-pointer ${
                     viewMode === 'list'
-                      ? 'bg-slate-700 shadow-xs'
-                      : 'text-gray-400 hover:text-white'
+                      ? 'bg-[var(--m3-primary-container)] text-rose-600 dark:text-rose-300'
+                      : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
-                  style={{ color: viewMode === 'list' ? 'var(--accent-primary)' : undefined }}
                   title="List View"
                 >
-                  <List size={14} />
+                  <List size={15} />
                 </button>
               </div>
             </div>
-          </div>
 
-          {/* Results Stream Grid / List */}
-          {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-                <div 
-                  key={`skeleton-${i}`} 
-                  className="bg-gray-200/60 dark:bg-slate-800/60 animate-pulse rounded-2xl h-52 p-3 flex flex-col justify-between border border-gray-300/30 dark:border-white/5"
-                >
-                  <div className="w-full h-28 bg-gray-300 dark:bg-slate-700/60 rounded-xl mb-2" />
-                  <div className="space-y-1.5 flex-1">
-                    <div className="w-3/4 h-3.5 bg-gray-300 dark:bg-slate-700/60 rounded-md" />
-                    <div className="w-1/2 h-3 bg-gray-300 dark:bg-slate-700/60 rounded-md" />
+            {loading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                  <div
+                    key={`skeleton-${i}`}
+                    className="m3-sub-card animate-pulse rounded-[20px] h-52 p-3 flex flex-col justify-between"
+                  >
+                    <div className="w-full h-28 bg-slate-200 dark:bg-zinc-800 rounded-[14px] mb-2" />
+                    <div className="space-y-1.5 flex-1">
+                      <div className="w-3/4 h-3.5 bg-slate-200 dark:bg-zinc-800 rounded-md" />
+                      <div className="w-1/2 h-3 bg-slate-200 dark:bg-zinc-800 rounded-md" />
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          ) : displayedSearchResults.length > 0 ? (
-            <div className="space-y-6">
-              <div className={
-                viewMode === 'grid'
-                  ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 sm:gap-6"
-                  : "grid grid-cols-1 md:grid-cols-2 gap-4"
-              }>
-                {displayedSearchResults.map((track, idx) => (
-                  <YouTubeFeedCard
-                    key={`search-feed-${track.id || idx}-${idx}`}
-                    track={track}
-                    onPlay={handlePlayTrack}
-                    onDownload={onDownload}
-                    isPlayingCurrent={currentTrackId === track.id}
-                    isFavorite={favorites.some(f => f.id === track.id)}
-                    onToggleFavorite={onToggleFavorite}
-                    onOpenAddToPlaylist={onOpenAddToPlaylist}
-                    onOpenMetadata={onOpenMetadata}
-                    onOpenChannelDetails={onOpenChannelDetails}
-                    onShowToast={onShowToast}
-                  />
                 ))}
               </div>
-
-              {/* Load More Results (Unlimited Search) Button */}
-              <div className="flex flex-col items-center justify-center pt-2 pb-6">
-                <button
-                  onClick={handleLoadMore}
-                  disabled={loadingMore}
-                  className="px-6 py-3 text-white text-xs font-black rounded-full shadow-lg border border-white/20 flex items-center gap-2 transition-all active:scale-95 disabled:opacity-60 cursor-pointer"
-                  style={{
-                    background: 'linear-gradient(to right, var(--accent-primary), var(--accent-secondary))',
-                    boxShadow: '0 4px 20px var(--accent-glow)'
-                  }}
+            ) : displayedSearchResults.length > 0 ? (
+              <div className="space-y-5">
+                <div
+                  className={
+                    viewMode === 'grid'
+                      ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5'
+                      : 'grid grid-cols-1 md:grid-cols-2 gap-4'
+                  }
                 >
-                  {loadingMore ? (
-                    <>
-                      <Loader2 size={16} className="animate-spin text-white" />
-                      <span>Loading More Results...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles size={15} className="text-yellow-300 animate-pulse" />
-                      <span>Load More Search Results</span>
-                      <span className="bg-black/20 px-2 py-0.5 rounded-full text-[10px] font-mono">
-                        Page {currentPage}
-                      </span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-6">
-              <div className="py-8 text-center text-gray-500 dark:text-gray-400 text-xs font-medium bg-gray-50 dark:bg-slate-900/30 rounded-2xl border border-gray-200 dark:border-white/10 p-6">
-                No direct live stream matches found for "{query}". Explore verified YouTube search data below:
-              </div>
-
-              {/* Verified YouTube Search Data Suggestions */}
-              <div className="space-y-4">
-                <div className="flex items-center justify-between px-1">
-                  <div className="flex items-center gap-2">
-                    <Sparkles size={16} className="text-yellow-400" />
-                    <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                      Popular YouTube Search Recommendations
-                    </h3>
-                  </div>
-                  <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-                    {YOUTUBE_SEARCH_DATA.slice(0, 8).length} curated tracks
-                  </span>
-                </div>
-
-                <div className={
-                  viewMode === 'grid'
-                    ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 sm:gap-6"
-                    : "grid grid-cols-1 md:grid-cols-2 gap-4"
-                }>
-                  {YOUTUBE_SEARCH_DATA.slice(0, 8).map((track, idx) => (
+                  {displayedSearchResults.map((track, idx) => (
                     <YouTubeFeedCard
-                      key={`fallback-yt-${track.id || idx}-${idx}`}
+                      key={`search-feed-${track.id || idx}-${idx}`}
                       track={track}
                       onPlay={handlePlayTrack}
                       onDownload={onDownload}
                       isPlayingCurrent={currentTrackId === track.id}
-                      isFavorite={favorites.some(f => f.id === track.id)}
+                      isFavorite={favorites.some((f) => f.id === track.id)}
                       onToggleFavorite={onToggleFavorite}
                       onOpenAddToPlaylist={onOpenAddToPlaylist}
                       onOpenMetadata={onOpenMetadata}
@@ -960,9 +920,83 @@ export const SearchView: React.FC<SearchViewProps> = ({
                     />
                   ))}
                 </div>
+
+                {/* Load More Results Button */}
+                <div className="flex flex-col items-center justify-center pt-2 pb-2">
+                  <button
+                    type="button"
+                    onClick={handleLoadMore}
+                    disabled={loadingMore}
+                    className="min-h-[44px] px-6 py-2.5 text-white text-xs font-black rounded-full shadow-lg border border-white/20 flex items-center gap-2 m3-expressive-bounce disabled:opacity-60 cursor-pointer"
+                    style={{
+                      background:
+                        'linear-gradient(to right, var(--accent-primary), var(--accent-secondary))',
+                      boxShadow: '0 4px 20px var(--accent-glow)'
+                    }}
+                  >
+                    {loadingMore ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin text-white" />
+                        <span>Loading More Results...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles size={15} className="text-yellow-200" />
+                        <span>Load More Search Results</span>
+                        <span className="bg-black/25 px-2 py-0.5 rounded-full text-[10px] font-mono tabular-nums">
+                          Page {currentPage}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
+            ) : (
+              <div className="space-y-5">
+                <div className="m3-sub-card py-7 text-center text-slate-600 dark:text-zinc-400 text-xs font-medium rounded-[20px] p-6">
+                  No direct live stream matches found for "{query}". Explore curated YouTube search tracks below:
+                </div>
+
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between px-1">
+                    <div className="flex items-center gap-2">
+                      <Sparkles size={15} className="text-rose-500" />
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Popular Search Recommendations
+                      </h3>
+                    </div>
+                    <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400 tabular-nums">
+                      {YOUTUBE_SEARCH_DATA.slice(0, 8).length} tracks
+                    </span>
+                  </div>
+
+                  <div
+                    className={
+                      viewMode === 'grid'
+                        ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5'
+                        : 'grid grid-cols-1 md:grid-cols-2 gap-4'
+                    }
+                  >
+                    {YOUTUBE_SEARCH_DATA.slice(0, 8).map((track, idx) => (
+                      <YouTubeFeedCard
+                        key={`fallback-yt-${track.id || idx}-${idx}`}
+                        track={track}
+                        onPlay={handlePlayTrack}
+                        onDownload={onDownload}
+                        isPlayingCurrent={currentTrackId === track.id}
+                        isFavorite={favorites.some((f) => f.id === track.id)}
+                        onToggleFavorite={onToggleFavorite}
+                        onOpenAddToPlaylist={onOpenAddToPlaylist}
+                        onOpenMetadata={onOpenMetadata}
+                        onOpenChannelDetails={onOpenChannelDetails}
+                        onShowToast={onShowToast}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
         </div>
       ) : (
         <RedesignedSearchView
@@ -972,6 +1006,8 @@ export const SearchView: React.FC<SearchViewProps> = ({
           onSelectTerm={handleSelectTerm}
           onAppendTerm={handleAppendTerm}
           onOpenVoiceModal={() => setShowVoiceModal(true)}
+          onClearHistory={handleClearHistory}
+          onRemoveHistoryItem={handleRemoveHistoryItem}
         />
       )}
 

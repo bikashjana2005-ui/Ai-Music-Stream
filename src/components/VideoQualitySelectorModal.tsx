@@ -146,22 +146,22 @@ export const VideoQualitySelectorModal: React.FC<VideoQualitySelectorModalProps>
 
   // Real-time calculation based on the video's actual length
   // Rates:
-  // - Data saver (144p): ~160 kbps (100k video + 60k audio) -> ~0.019 MB/s
-  // - Auto (adaptive ~360p-480p): ~600 kbps (470k video + 130k audio) -> ~0.0715 MB/s
+  // - Data saver (480p): ~450 kbps -> ~0.056 MB/s
+  // - Auto (adaptive ~720p HD): ~1200 kbps -> ~0.14 MB/s
   // - Higher picture quality (1080p HD): ~2500 kbps (2300k video + 200k audio) -> ~0.298 MB/s
   const durationSec = Math.max(15, detectedDurationSec);
 
-  const dataSaverMb = calculateSizeMb(durationSec, 160);
-  const autoMb = calculateSizeMb(durationSec, 600);
+  const dataSaverMb = calculateSizeMb(durationSec, 450);
+  const autoMb = calculateSizeMb(durationSec, 1200);
   const higherMb = calculateSizeMb(durationSec, 2500);
 
   const options: { id: QualityOptionId; label: string; sizeEst: string; note: string; bitrateDesc: string }[] = [
     {
       id: 'auto',
-      label: 'Auto',
+      label: 'Auto (Recommended)',
       sizeEst: formatMbString(autoMb),
-      note: 'Optimized resolution based on network speed',
-      bitrateDesc: '~ 600 kbps • Adaptive buffer-free'
+      note: '720p HD crisp adaptive playback',
+      bitrateDesc: '~ 1.2 Mbps • HD stream'
     },
     {
       id: 'higher',
@@ -172,21 +172,19 @@ export const VideoQualitySelectorModal: React.FC<VideoQualitySelectorModalProps>
     },
     {
       id: 'data_saver',
-      label: 'Data saver',
+      label: 'Data saver (480p)',
       sizeEst: formatMbString(dataSaverMb),
-      note: '144p ultra-efficient • 90% data saved',
-      bitrateDesc: '~ 160 kbps • Low bandwidth'
+      note: '480p standard efficient streaming',
+      bitrateDesc: '~ 450 kbps • Efficient stream'
     }
   ];
 
   // Granular resolution breakdown for user reference
   const resolutionBreakdown = [
     { label: '1080p Full HD', bitrate: 2500, size: formatMbString(calculateSizeMb(durationSec, 2500)) },
-    { label: '720p HD', bitrate: 1400, size: formatMbString(calculateSizeMb(durationSec, 1400)) },
-    { label: '480p Normal', bitrate: 600, size: formatMbString(calculateSizeMb(durationSec, 600)) },
-    { label: '360p Medium', bitrate: 350, size: formatMbString(calculateSizeMb(durationSec, 350)) },
-    { label: '240p Lite', bitrate: 220, size: formatMbString(calculateSizeMb(durationSec, 220)) },
-    { label: '144p Data Saver', bitrate: 160, size: formatMbString(calculateSizeMb(durationSec, 160)) }
+    { label: '720p HD (Default)', bitrate: 1400, size: formatMbString(calculateSizeMb(durationSec, 1400)) },
+    { label: '480p Standard', bitrate: 600, size: formatMbString(calculateSizeMb(durationSec, 600)) },
+    { label: '360p Compact', bitrate: 350, size: formatMbString(calculateSizeMb(durationSec, 350)) }
   ];
 
   return (
