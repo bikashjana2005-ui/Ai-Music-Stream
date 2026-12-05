@@ -2537,6 +2537,229 @@ export function registerGeoTvRoutes(app: express.Express) {
     }
   });
 
+  // =========================================================================
+  // Native HTML5 Video Stream Resolver (Adaptive HLS + 144p Saver)
+  // =========================================================================
+  const html5ResolveCache = new Map<
+    string,
+    {
+      found: boolean;
+      videoId?: string;
+      title?: string;
+      durationSec?: number;
+      hlsUrl?: string;
+      hls144pUrl?: string;
+      posterUrl?: string;
+      cachedAt: number;
+    }
+  >();
+
+  app.get('/api/html5-video/resolve', async (req, res) => {
+    const rawTitle = typeof req.query.title === 'string' ? req.query.title.trim() : '';
+    const rawChannel = typeof req.query.channel === 'string' ? req.query.channel.trim() : '';
+    const rawYtId = typeof req.query.videoId === 'string' ? req.query.videoId.trim() : '';
+
+    if (!rawTitle && !rawYtId) {
+      res.status(400).json({ found: false });
+      return;
+    }
+
+    const cacheKey = `${rawYtId.toLowerCase()}::${rawTitle.toLowerCase().slice(0, 80)}`;
+    const cachedHit = html5ResolveCache.get(cacheKey);
+    if (cachedHit && cachedHit.found && Date.now() - cachedHit.cachedAt < 5 * 60 * 1000) {
+      res.setHeader('Cache-Control', 'public, max-age=180');
+      res.status(200).json(cachedHit);
+      return;
+    }
+
+    const STOP_WORDS = new Set([
+      'the', 'and', 'for', 'with', 'from', 'using', 'just', 'your', 'this', 'that',
+      'official', 'video', 'audio', 'lyric', 'lyrics', 'full', 'song', 'status',
+      'new', 'best', 'top', 'episode', 'promo', 'part', 'hd', '4k', 'uhd',
+      '2023', '2024', '2025', '2026', 'by', 'in', 'on', 'at', 'of', 'to', 'vs',
+    ]);
+
+    const cleanTitle = rawTitle
+      .replace(/\|.*$/g, '')
+      .replace(/\s*\([^)]*(?:official|video|audio|lyric|full|hd|4k|song|status)[^)]*\)/gi, '')
+      .replace(/\s*\[[^\]]*\]/g, '')
+      .replace(/["'“”‘’🔥😭🤣❤️✨⚡🎬🎵🔴]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const primaryChannel = rawChannel
+      .split(/[•,|]/)[0]
+      ?.replace(/\b(official|music|india|records|entertainment|company|tv|channel)\b/gi, '')
+      .trim() || '';
+
+    const fullChannelClean = rawChannel.split(/[•,|]/)[0]?.trim() || '';
+
+    // Preserve Unicode letters (Bengali/Hindi/etc.) as well as Latin & digits
+    const allTitleTokens = (cleanTitle || rawTitle)
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 2);
+
+    const keyTokens = allTitleTokens.filter((w) => !STOP_WORDS.has(w) && w.length >= 2);
+    const titleWords = keyTokens.length > 0 ? keyTokens : allTitleTokens;
+    const compactKeywords = titleWords.slice(0, 4).join(' ');
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 9500);
+    req.on('close', () => {
+      clearTimeout(timeout);
+      controller.abort();
+    });
+
+    const queries = [
+      `${cleanTitle} ${primaryChannel}`.trim(),
+      cleanTitle,
+      `${compactKeywords} ${fullChannelClean}`.trim(),
+      compactKeywords,
+      fullChannelClean,
+      primaryChannel,
+    ].filter((q, idx, arr) => q.length >= 2 && arr.indexOf(q) === idx);
+
+    try {
+      const candidateMap = new Map<
+        string,
+        { id: string; title: string; duration: number; score: number; thumb?: string }
+      >();
+
+      for (let qIdx = 0; qIdx < queries.length; qIdx++) {
+        const searchQ = queries[qIdx];
+        const searchUrl = `https://api.dailymotion.com/videos?search=${encodeURIComponent(
+          searchQ
+        )}&fields=id,title,duration,thumbnail_480_url&limit=8`;
+        const sr = await fetch(searchUrl, {
+          headers: { 'User-Agent': BROWSER_UA },
+          signal: controller.signal,
+        });
+        if (!sr.ok) continue;
+        const sj = (await sr.json()) as {
+          list?: Array<{
+            id?: string;
+            title?: string;
+            duration?: number;
+            thumbnail_480_url?: string;
+          }>;
+        };
+
+        const chLower = fullChannelClean.toLowerCase();
+        const chTokens = chLower.split(/\s+/).filter((t) => t.length >= 3);
+
+        for (let rIdx = 0; rIdx < (sj.list || []).length; rIdx++) {
+          const v = sj.list![rIdx];
+          if (!v.id || !v.title) continue;
+          const dur = Number(v.duration || 0);
+          if (dur < 10 || dur > 14400) continue;
+          const lt = v.title.toLowerCase();
+          const matchedWords = titleWords.filter((w) => lt.includes(w)).length;
+          const ratio = titleWords.length > 0 ? matchedWords / titleWords.length : 0;
+          const hasExact =
+            cleanTitle.length >= 3 && lt.includes(cleanTitle.toLowerCase());
+          const chMatches = chTokens.filter((t) => lt.includes(t)).length;
+          const hasChannelMatch = chTokens.length > 0 && chMatches > 0;
+
+          // Score strongly favors exact title & keyword matches, then channel match, then search rank
+          let score = ratio * 110 + (hasExact ? 50 : 0) + (hasChannelMatch ? 32 : 0);
+          // Earlier queries and higher Dailymotion rank get a gentle tiebreaker
+          score += Math.max(0, 18 - qIdx * 3) + Math.max(0, 10 - rIdx);
+          if (dur >= 45 && dur <= 2400) score += 14;
+          if (/\b(official|full|hd|video|song|episode|live)\b/i.test(lt)) score += 8;
+
+          const prev = candidateMap.get(v.id);
+          if (!prev || score > prev.score) {
+            candidateMap.set(v.id, {
+              id: v.id,
+              title: v.title,
+              duration: dur,
+              score,
+              thumb: v.thumbnail_480_url,
+            });
+          }
+        }
+
+        const topNow = Array.from(candidateMap.values()).sort((a, b) => b.score - a.score)[0];
+        if (topNow && topNow.score >= 95) break;
+        // If we already have decent candidates after the first 3 queries, stop querying to keep latency low
+        if (qIdx >= 2 && candidateMap.size >= 3) break;
+      }
+
+      const ranked = Array.from(candidateMap.values())
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 6);
+
+      for (const cand of ranked) {
+        try {
+          const metaRes = await fetch(
+            `https://www.dailymotion.com/player/metadata/video/${encodeURIComponent(cand.id)}`,
+            {
+              headers: { 'User-Agent': BROWSER_UA },
+              signal: controller.signal,
+            }
+          );
+          if (!metaRes.ok) continue;
+          const meta = (await metaRes.json()) as {
+            qualities?: { auto?: Array<{ type?: string; url?: string }> };
+            posters?: Record<string, string>;
+          };
+          const autoUrl = meta?.qualities?.auto?.find((q) => q.url)?.url;
+          if (!autoUrl) continue;
+
+          // Also register inputs for optional 144p FFmpeg Data Saver relay
+          resolveDailymotionStreamInputs(cand.id, controller.signal)
+            .then((inputs) => {
+              if (inputs) {
+                resolvedMusicVideoUrls.set(cand.id, {
+                  videoUrl: inputs.videoUrl,
+                  audioUrl: inputs.audioUrl,
+                  durationSec: cand.duration,
+                  title: cand.title,
+                  cachedAt: Date.now(),
+                });
+              }
+            })
+            .catch(() => {});
+
+          const payload = {
+            found: true,
+            videoId: cand.id,
+            title: cand.title,
+            durationSec: cand.duration,
+            hlsUrl: `/api/hls-proxy?url=${encodeURIComponent(autoUrl)}`,
+            hls144pUrl: `/api/music-video-144p/master.m3u8?id=${encodeURIComponent(cand.id)}`,
+            posterUrl: cand.thumb || meta?.posters?.['480'] || undefined,
+            cachedAt: Date.now(),
+          };
+
+          if (html5ResolveCache.size > 300) {
+            const firstKey = html5ResolveCache.keys().next().value;
+            if (firstKey) html5ResolveCache.delete(firstKey);
+          }
+          html5ResolveCache.set(cacheKey, payload);
+
+          clearTimeout(timeout);
+          res.setHeader('Cache-Control', 'public, max-age=180');
+          res.status(200).json(payload);
+          return;
+        } catch {
+          // Try next candidate
+        }
+      }
+
+      const miss = { found: false, cachedAt: Date.now() };
+      clearTimeout(timeout);
+      res.status(200).json(miss);
+    } catch {
+      clearTimeout(timeout);
+      if (!res.headersSent) {
+        res.status(200).json({ found: false });
+      }
+    }
+  });
+
   app.get('/api/music-video-144p/master.m3u8', async (req, res) => {
     const rawId = typeof req.query.id === 'string' ? req.query.id.trim() : '';
     const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, '');

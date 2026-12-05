@@ -24,6 +24,7 @@ import { Track } from '../types';
 import { DEFAULT_TRACKS } from '../data/fallbackTracks';
 import { extractYouTubeId, decodeHtmlEntities } from '../utils/youtube';
 import { getChannelAvatar, getFallbackChannelAvatar } from '../utils/channelLogos';
+import { VideoJsPlayer } from '../components/VideoJsPlayer';
 
 interface ShortsViewProps {
   onPlay: (track: Track) => void;
@@ -273,23 +274,36 @@ export const ShortsView: React.FC<ShortsViewProps> = ({
           {/* 9:16 Aspect Vertical Shorts Container */}
           <div className="relative w-full h-full max-w-[420px] aspect-[9/16] bg-black rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl border border-white/10 flex flex-col justify-between">
             
-            {/* Video Iframe Canvas */}
-            <div 
-              className="absolute inset-0 z-0 bg-black flex items-center justify-center cursor-pointer"
-              onClick={() => setIsPlaying(!isPlaying)}
-            >
-              <iframe
-                key={`short-${activeVideoId}-${currentIndex}`}
-                src={iframeSrc}
+            {/* Video.js v10 Vertical Shorts Canvas */}
+            <div className="absolute inset-0 z-0 bg-black flex items-center justify-center cursor-pointer">
+              <VideoJsPlayer
+                key={`short-vjs-${activeVideoId}-${currentIndex}`}
+                videoId={activeVideoId}
                 title={currentShort.title}
-                className={`w-full h-full border-0 object-cover scale-[1.04] transition-opacity duration-150 ${isPlaying ? 'opacity-100' : 'opacity-80'}`}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
+                channel={currentShort.channel}
+                posterUrl={
+                  currentShort.trackRef?.thumbnail ||
+                  `https://i.ytimg.com/vi/${activeVideoId}/hqdefault.jpg`
+                }
+                isPlaying={isPlaying}
+                isMuted={isMuted}
+                volume={100}
+                isLooping={true}
+                isFullMode={true}
+                isVerticalShort={true}
+                hideOverlayControls={true}
+                onSetPlaying={setIsPlaying}
+                onToggleMute={() => setIsMuted((m) => !m)}
+                onShowToast={onShowToast}
+                fallbackEmbedUrl={iframeSrc}
               />
 
               {/* Pause Center Indicator */}
               {!isPlaying && (
-                <div className="absolute inset-0 bg-black/40 flex items-center justify-center pointer-events-none">
+                <div
+                  onClick={() => setIsPlaying(true)}
+                  className="absolute inset-0 bg-black/35 flex items-center justify-center z-10 cursor-pointer"
+                >
                   <div className="p-4 rounded-full bg-black/75 text-white shadow-2xl backdrop-blur-md ring-1 ring-white/20">
                     <Play size={36} className="fill-white ml-1" />
                   </div>

@@ -1,27 +1,25 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ChevronRight,
-  ChevronDown,
+  ChevronLeft,
   ThumbsUp,
   Clock,
   Download,
-  ListPlus,
+  ListMusic,
   Plus,
-  MoreVertical,
+  MoreHorizontal,
   Play,
   Trash2,
   Share2,
-  Sparkles,
-  ShieldCheck,
   Zap,
-  Sliders,
-  Radio,
-  ArrowLeft,
-  Tv,
-  Wifi,
   Music2,
-  Settings
+  RefreshCw,
+  Compass,
+  FolderHeart,
+  Tv,
+  SlidersHorizontal
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { YouTubePlaylistDetail } from '../components/YouTubePlaylistDetail';
 import { YouTubeLikedVideos } from '../components/YouTubeLikedVideos';
 import { YouTubeHistory } from '../components/YouTubeHistory';
@@ -65,7 +63,72 @@ interface LibraryViewProps {
   onSyncYouTubeHistory?: () => Promise<void>;
   isYouTubeSyncing?: boolean;
   settingsContent?: React.ReactNode;
+  musicSettingsContent?: React.ReactNode;
+  geoTvSettingsContent?: React.ReactNode;
 }
+
+type YouScreen = 'overview' | 'history' | 'saved' | 'music-settings' | 'geotv-settings';
+type SavedSubTab = 'liked' | 'downloads';
+
+function resolveTrackThumb(item?: Track): string {
+  if (!item) return '';
+  const ytid = extractYouTubeId(item.id || item.youtubeUrl || '');
+  if (ytid && ytid.length === 11) {
+    return `https://i.ytimg.com/vi/${ytid}/hqdefault.jpg`;
+  }
+  if (item.thumbnail && !item.thumbnail.includes('unsplash')) {
+    return item.thumbnail;
+  }
+  return item.id ? `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg` : '';
+}
+
+/** Shared iOS 27 Liquid Glass Panel Utility Classes */
+const GLASS_SURFACE =
+  'liquid-glass-surface bg-white/74 dark:bg-[#191B22]/72 backdrop-blur-2xl border border-white/85 dark:border-white/[0.11] shadow-[0_8px_28px_rgba(15,23,42,0.055),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.11)]';
+
+/** iOS 27 Liquid Glass Capsule Switch */
+const IOS27Switch: React.FC<{
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+}> = ({ checked, onChange, label }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    onClick={(e) => {
+      e.stopPropagation();
+      onChange(!checked);
+    }}
+    className={`relative inline-flex h-[30px] w-[54px] shrink-0 items-center rounded-full p-[3px] transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+      checked
+        ? 'bg-[#30D158] shadow-[inset_0_1px_2px_rgba(0,0,0,0.12)]'
+        : 'bg-black/[0.11] dark:bg-white/[0.15] shadow-[inset_0_1px_2px_rgba(0,0,0,0.08)]'
+    }`}
+  >
+    <motion.span
+      layout
+      transition={{ type: 'spring', stiffness: 520, damping: 32 }}
+      className={`h-[24px] w-[30px] rounded-full bg-white/95 shadow-[0_3px_10px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,1)] block ${
+        checked ? 'ml-auto' : 'ml-0'
+      }`}
+    />
+  </button>
+);
+
+/** iOS 27 Liquid Glass Tinted Squircle Medallion */
+const LiquidGlassTileIcon: React.FC<{
+  tintBg: string;
+  children: React.ReactNode;
+}> = ({ tintBg, children }) => (
+  <span
+    className="w-[34px] h-[34px] rounded-[11px] text-white flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(0,0,0,0.14),inset_0_1px_0_rgba(255,255,255,0.42)]"
+    style={{ background: tintBg }}
+  >
+    {children}
+  </span>
+);
 
 export const LibraryView: React.FC<LibraryViewProps> = ({
   onPlay,
@@ -100,18 +163,26 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onOpenShareModal,
   onSyncYouTubeHistory,
   isYouTubeSyncing = false,
-  settingsContent
+  settingsContent,
+  musicSettingsContent,
+  geoTvSettingsContent
 }) => {
-  const [activeFilter, setActiveFilter] = useState<'recents' | 'playlists' | 'music'>('recents');
+  const [screen, setScreen] = useState<YouScreen>(
+    musicSettingsContent || settingsContent
+      ? 'music-settings'
+      : geoTvSettingsContent
+      ? 'geotv-settings'
+      : 'overview'
+  );
+  const [savedSubTab, setSavedSubTab] = useState<SavedSubTab>('liked');
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
-  const [activeView, setActiveView] = useState<
-    'main' | 'settings' | 'liked' | 'history' | 'watch_later' | 'downloads'
-  >('main');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [newPlaylistDesc, setNewPlaylistDesc] = useState('');
 
-  const displayHistory = history;
+  const resolvedMusicSettings = musicSettingsContent ?? settingsContent;
+  const hasSettings = Boolean(resolvedMusicSettings || geoTvSettingsContent);
+
   const initialLetter = (userName.trim()[0] || 'U').toUpperCase();
   const validEmail =
     userEmail && userEmail !== 'bikashjana2005@gmail.com' ? userEmail : '';
@@ -119,944 +190,974 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     ? validEmail.includes('@')
       ? `@${validEmail.split('@')[0]}`
       : `@${validEmail}`
-    : '@user';
+    : '@listener';
+
+  const continueTrack = history[0] || null;
+  const recentStrip = useMemo(() => history.slice(1, 13), [history]);
+  const selectedPlaylist = playlists.find((p) => p.id === selectedPlaylistId);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPlaylistName.trim()) return;
-    onCreatePlaylist(newPlaylistName, newPlaylistDesc);
+    onCreatePlaylist(newPlaylistName.trim(), newPlaylistDesc.trim());
     setNewPlaylistName('');
     setNewPlaylistDesc('');
     setShowCreateModal(false);
-    onShowToast('Playlist created successfully!', 'success');
+    onShowToast('Playlist created', 'success');
   };
 
-  const selectedPlaylist = playlists.find((p) => p.id === selectedPlaylistId);
+  const openSaved = (sub: SavedSubTab) => {
+    setSavedSubTab(sub);
+    setScreen('saved');
+  };
 
-  // Sub-view: Focused Settings (inside merged You & Settings tab)
-  if (activeView === 'settings' && settingsContent) {
-    return (
-      <div className="w-full bg-transparent text-[var(--m3-on-surface)] min-h-screen pb-44 sm:pb-48 px-0 py-0 space-y-2.5 animate-fade-in">
-        <div className="m3-edge-section border-t-0 px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveView('main')}
-            className="min-h-[40px] px-4 m3-sub-card text-[var(--m3-on-surface)] rounded-full text-xs font-bold flex items-center gap-2 cursor-pointer m3-expressive-bounce"
-          >
-            <ArrowLeft size={15} />
-            <span>Back to You</span>
-          </button>
-          <span className="font-display text-sm font-extrabold text-[var(--m3-on-surface-variant)]">
-            Account & Preferences
-          </span>
-        </div>
-        {settingsContent}
-      </div>
-    );
-  }
-
-  // Sub-view: Downloads
-  if (activeView === 'downloads') {
-    return (
-      <div className="w-full bg-transparent text-[var(--m3-on-surface)] min-h-screen pb-36 px-4 sm:px-6 py-3">
-        <YouTubeDownloads
-          downloadedTracks={downloadedTracks}
-          onPlay={onPlay}
-          currentTrackId={currentTrackId}
-          onRemoveDownload={onRemoveDownload}
-          onClearAllDownloads={onClearAllDownloads}
-          onOpenAddToPlaylist={onOpenAddToPlaylist}
-          onOpenMetadata={onOpenMetadata}
-          onShowToast={onShowToast}
-          onBack={() => setActiveView('main')}
-        />
-      </div>
-    );
-  }
-
-  // Sub-view: Liked Videos
-  if (activeView === 'liked') {
-    return (
-      <div className="w-full bg-transparent text-[var(--m3-on-surface)] min-h-screen pb-36 px-4 sm:px-6 py-3">
-        <button
-          type="button"
-          onClick={() => setActiveView('main')}
-          className="mb-4 min-h-[44px] px-4 m3-sub-card text-[var(--m3-on-surface)] rounded-full text-xs font-bold flex items-center gap-2 cursor-pointer m3-expressive-bounce"
-        >
-          <ArrowLeft size={15} />
-          <span>Back to You</span>
-        </button>
-        <YouTubeLikedVideos
-          likedTracks={favorites}
-          onPlay={onPlay}
-          onDownload={onDownload}
-          currentTrackId={currentTrackId}
-          onToggleLiked={onToggleFavorite}
-          onOpenAddToPlaylist={onOpenAddToPlaylist}
-          onOpenMetadata={onOpenMetadata}
-          onShowToast={onShowToast}
-          userName={userName}
-        />
-      </div>
-    );
-  }
-
-  // Sub-view: Full History
-  if (activeView === 'history') {
-    return (
-      <div className="w-full bg-transparent text-[var(--m3-on-surface)] min-h-screen pb-36 px-4 sm:px-6 py-3">
-        <button
-          type="button"
-          onClick={() => setActiveView('main')}
-          className="mb-4 min-h-[44px] px-4 m3-sub-card text-[var(--m3-on-surface)] rounded-full text-xs font-bold flex items-center gap-2 cursor-pointer m3-expressive-bounce"
-        >
-          <ArrowLeft size={15} />
-          <span>Back to You</span>
-        </button>
-        <YouTubeHistory
-          historyTracks={displayHistory}
-          onPlay={onPlay}
-          onDownload={onDownload}
-          currentTrackId={currentTrackId}
-          onRemoveFromHistory={onRemoveFromHistory}
-          onClearHistory={onClearHistory}
-          onOpenAddToPlaylist={onOpenAddToPlaylist}
-          onOpenMetadata={onOpenMetadata}
-          onShowToast={onShowToast}
-          onSyncYouTubeHistory={onSyncYouTubeHistory}
-          isSyncing={isYouTubeSyncing}
-        />
-      </div>
-    );
-  }
-
-  // Sub-view: Playlist Detail
+  // Dedicated Playlist Detail Screen
   if (selectedPlaylist) {
     return (
-      <div className="w-full bg-transparent text-[var(--m3-on-surface)] min-h-screen pb-36 px-4 sm:px-6 py-3">
-        <YouTubePlaylistDetail
-          playlist={selectedPlaylist}
-          onBack={() => setSelectedPlaylistId(null)}
-          onPlay={onPlay}
-          onDownload={onDownload}
-          onDownloadPlaylist={onDownloadPlaylist}
-          currentTrackId={currentTrackId}
-          isFavorite={(t) => favorites.some((f) => f.id === t.id)}
-          onToggleFavorite={onToggleFavorite}
-          onRemoveTrackFromPlaylist={onRemoveTrackFromPlaylist}
-          onUpdatePlaylist={onUpdatePlaylist}
-          onDeletePlaylist={onDeletePlaylist}
-          onOpenAddToPlaylist={onOpenAddToPlaylist}
-          onOpenMetadata={onOpenMetadata}
-          onShowToast={onShowToast}
-          userName={userName}
-        />
+      <div className="w-full min-h-screen bg-[#EEF0F6] dark:bg-[#07080C] text-[#0B0C0F] dark:text-[#F5F6FA] pb-32 px-4 sm:px-6 lg:px-8 py-4">
+        <div className="max-w-6xl mx-auto">
+          <YouTubePlaylistDetail
+            playlist={selectedPlaylist}
+            onBack={() => setSelectedPlaylistId(null)}
+            onPlay={onPlay}
+            onDownload={onDownload}
+            onDownloadPlaylist={onDownloadPlaylist}
+            currentTrackId={currentTrackId}
+            isFavorite={(t) => favorites.some((f) => f.id === t.id)}
+            onToggleFavorite={onToggleFavorite}
+            onRemoveTrackFromPlaylist={onRemoveTrackFromPlaylist}
+            onUpdatePlaylist={onUpdatePlaylist}
+            onDeletePlaylist={onDeletePlaylist}
+            onOpenAddToPlaylist={onOpenAddToPlaylist}
+            onOpenMetadata={onOpenMetadata}
+            onShowToast={onShowToast}
+            userName={userName}
+          />
+        </div>
       </div>
     );
   }
 
+  const topSegmentValue: 'overview' | 'history' | 'saved' | 'settings' =
+    screen === 'music-settings' || screen === 'geotv-settings' ? 'settings' : screen;
+
+  const topSegments: Array<{
+    id: 'overview' | 'history' | 'saved' | 'settings';
+    label: string;
+  }> = [
+    ...(hasSettings ? [{ id: 'settings' as const, label: 'Settings' }] : []),
+    { id: 'overview', label: 'You' },
+    { id: 'history', label: 'History' },
+    { id: 'saved', label: 'Saved' },
+  ];
+
+  const handleTopSegmentClick = (id: 'overview' | 'history' | 'saved' | 'settings') => {
+    if (id === 'settings') {
+      if (screen !== 'music-settings' && screen !== 'geotv-settings') {
+        setScreen(resolvedMusicSettings ? 'music-settings' : 'geotv-settings');
+      }
+      return;
+    }
+    setScreen(id);
+  };
+
+  const pageTitle =
+    screen === 'music-settings' || screen === 'geotv-settings'
+      ? 'Settings'
+      : screen === 'history'
+      ? 'History'
+      : screen === 'saved'
+      ? 'Saved'
+      : 'You';
+
   return (
-    <div className="w-full bg-transparent text-[var(--m3-on-surface)] min-h-screen pb-44 sm:pb-48 px-0 py-0 select-none space-y-2.5 animate-fade-in">
-      {/* ========================================================================= */}
-      {/* SECTION 1: MATERIAL 3 EXPRESSIVE PROFILE HERO & QUICK ACTIONS             */}
-      {/* ========================================================================= */}
-      <section className="m3-edge-section border-t-0 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-4">
-        <div className="flex items-center gap-4">
-          {userPhoto && userPhoto.trim() ? (
-            <img
-              src={userPhoto}
-              alt={userName}
-              referrerPolicy="no-referrer"
-              className="w-16 h-16 sm:w-20 sm:h-20 rounded-[26px] object-cover border-2 border-[var(--accent-primary)] m3-elevation-1 shrink-0"
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = 'none';
-              }}
-            />
-          ) : (
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-[26px] bg-accent-gradient text-white flex items-center justify-center font-display text-2xl sm:text-3xl font-extrabold shadow-accent-glow border border-white/20 shrink-0">
-              {initialLetter}
-            </div>
-          )}
+    <div className="relative w-full min-h-screen bg-[#EEF0F6] dark:bg-[#07080C] text-[#0B0C0F] dark:text-[#F5F6FA] pb-36 select-none overflow-x-clip animate-fade-in">
+      {/* Subtle iOS 27 Spatial Ambient Backdrop Wash */}
+      <div
+        aria-hidden="true"
+        className="liquid-glass-orb pointer-events-none absolute inset-x-0 top-0 h-[340px] opacity-60 dark:opacity-35"
+        style={{
+          background:
+            'radial-gradient(62% 75% at 15% 0%, var(--accent-orb-1), transparent 72%), radial-gradient(50% 65% at 88% 8%, rgba(88, 86, 214, 0.14), transparent 70%)',
+        }}
+      />
 
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--m3-on-surface)] tracking-tight truncate">
-                {userName}
-              </h2>
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--m3-primary)]">
-                <ShieldCheck size={14} />
-                <span>Verified</span>
-              </span>
+      {/* ===================================================================== */}
+      {/* 1. UNIFIED iOS SETTINGS & YOU HEADER WITH TOP SEGMENTED CAPSULE BAR   */}
+      {/* ===================================================================== */}
+      <header className="relative z-10 w-full pt-5 sm:pt-7 pb-3">
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h1 className="font-display text-[30px] sm:text-[36px] font-bold tracking-[-0.03em] leading-none text-[#0B0C0F] dark:text-[#F5F6FA]">
+                {pageTitle}
+              </h1>
             </div>
 
-            <p className="text-xs sm:text-sm text-[var(--m3-on-surface-variant)] font-medium mt-0.5 truncate">
-              {userHandle}
-              {validEmail ? (
-                <>
-                  <span className="mx-1.5 opacity-60">·</span>
-                  <span className="font-mono text-[var(--m3-primary)]">
-                    {validEmail}
-                  </span>
-                </>
-              ) : null}
-            </p>
-
-            <div className="flex items-center gap-2 mt-1.5 flex-wrap text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                <Wifi size={12} />
-                <span>Real-time sync</span>
-              </span>
-              <span className="opacity-50">·</span>
-              <span className="inline-flex items-center gap-1 text-[var(--m3-primary)]">
-                <Zap size={12} className="fill-current" />
-                <span>{videoQuality || '144p'} data saver</span>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Expressive Tonal Action Strip */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
-          <button
-            type="button"
-            onClick={() => {
-              if (onOpenChannelDetails) {
-                onOpenChannelDetails(userName);
-              } else {
-                onShowToast(`Viewing channel for ${userName}`, 'info');
-              }
-            }}
-            className="min-h-[40px] px-4 rounded-full m3-sub-card text-[var(--m3-on-surface)] text-xs font-bold m3-expressive-bounce shrink-0 cursor-pointer whitespace-nowrap"
-          >
-            View channel
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              onShowToast(
-                'Ai Music Stream Premium is active with Ad-Free playback',
-                'success'
-              )
-            }
-            className="m3-filled-btn min-h-[40px] px-4 text-xs shrink-0 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Sparkles size={13} className="fill-white" />
-            <span>Premium</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenAuthModal}
-            className="m3-tonal-btn min-h-[40px] px-4 text-xs shrink-0 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Play size={13} className="fill-current" />
-            <span>Connect YouTube{validEmail ? ` (${validEmail})` : ''}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenAuthModal}
-            className="min-h-[40px] px-4 rounded-full m3-sub-card text-[var(--m3-on-surface)] text-xs font-bold m3-expressive-bounce shrink-0 cursor-pointer whitespace-nowrap"
-          >
-            Switch account
-          </button>
-
-          {onOpenShareModal && (
-            <button
-              type="button"
-              onClick={onOpenShareModal}
-              className="min-h-[40px] px-4 rounded-full m3-sub-card text-[var(--m3-on-surface)] text-xs font-bold m3-expressive-bounce shrink-0 cursor-pointer flex items-center gap-1.5 hover:text-[var(--m3-primary)] whitespace-nowrap"
-              title="Share App"
-            >
-              <Share2 size={13} className="text-[var(--m3-primary)]" />
-              <span>Share</span>
-            </button>
-          )}
-
-          {onToggleDataSaverMode && (
-            <button
-              type="button"
-              onClick={() => onToggleDataSaverMode(!isDataSaverMode)}
-              className={`min-h-[40px] px-4 rounded-full text-xs font-bold m3-expressive-bounce shrink-0 cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                isDataSaverMode
-                  ? 'm3-tonal-btn'
-                  : 'm3-sub-card text-[var(--m3-on-surface-variant)]'
-              }`}
-              title="Toggle Data Saver"
-            >
-              <Zap size={13} className={isDataSaverMode ? 'fill-current' : ''} />
-              <span>{isDataSaverMode ? 'Data saver on' : 'Data saver off'}</span>
-            </button>
-          )}
-
-          {(settingsContent || onOpenSettings) && (
-            <button
-              type="button"
-              onClick={() => {
-                if (settingsContent) setActiveView('settings');
-                else onOpenSettings?.();
-              }}
-              className="w-10 h-10 rounded-full m3-sub-card flex items-center justify-center text-[var(--m3-on-surface)] shrink-0 cursor-pointer m3-expressive-bounce"
-              title="Open Settings"
-              aria-label="Open Settings"
-            >
-              <Sliders size={15} />
-            </button>
-          )}
-        </div>
-
-        {/* Expressive Quick Stats Bento Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
-          <button
-            type="button"
-            onClick={() => setActiveView('history')}
-            className="m3-sub-card m3-expressive-bounce p-3.5 rounded-[22px] text-left cursor-pointer group"
-          >
-            <div className="flex items-center justify-between mb-1.5">
-              <Clock size={16} className="text-[var(--m3-primary)]" />
-              <ChevronRight size={14} className="text-[var(--m3-on-surface-variant)] group-hover:translate-x-0.5 transition-transform" />
-            </div>
-            <div className="font-display text-xl font-extrabold text-[var(--m3-on-surface)] tabular-nums leading-none">
-              {displayHistory.length}
-            </div>
-            <div className="text-xs font-medium text-[var(--m3-on-surface-variant)] mt-1">
-              Watch history
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveView('liked')}
-            className="m3-sub-card m3-expressive-bounce p-3.5 rounded-[22px] text-left cursor-pointer group"
-          >
-            <div className="flex items-center justify-between mb-1.5">
-              <ThumbsUp size={16} className="text-[var(--m3-primary)]" />
-              <ChevronRight size={14} className="text-[var(--m3-on-surface-variant)] group-hover:translate-x-0.5 transition-transform" />
-            </div>
-            <div className="font-display text-xl font-extrabold text-[var(--m3-on-surface)] tabular-nums leading-none">
-              {favorites.length}
-            </div>
-            <div className="text-xs font-medium text-[var(--m3-on-surface-variant)] mt-1">
-              Liked videos
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (playlists.length > 0) setSelectedPlaylistId(playlists[0].id);
-              else setShowCreateModal(true);
-            }}
-            className="m3-sub-card m3-expressive-bounce p-3.5 rounded-[22px] text-left cursor-pointer group"
-          >
-            <div className="flex items-center justify-between mb-1.5">
-              <ListPlus size={16} className="text-[var(--m3-primary)]" />
-              <ChevronRight size={14} className="text-[var(--m3-on-surface-variant)] group-hover:translate-x-0.5 transition-transform" />
-            </div>
-            <div className="font-display text-xl font-extrabold text-[var(--m3-on-surface)] tabular-nums leading-none">
-              {playlists.length}
-            </div>
-            <div className="text-xs font-medium text-[var(--m3-on-surface-variant)] mt-1">
-              Playlists
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveView('downloads')}
-            className="m3-sub-card m3-expressive-bounce p-3.5 rounded-[22px] text-left cursor-pointer group"
-          >
-            <div className="flex items-center justify-between mb-1.5">
-              <Download size={16} className="text-emerald-600 dark:text-emerald-400" />
-              <ChevronRight size={14} className="text-[var(--m3-on-surface-variant)] group-hover:translate-x-0.5 transition-transform" />
-            </div>
-            <div className="font-display text-xl font-extrabold text-[var(--m3-on-surface)] tabular-nums leading-none">
-              {downloadedTracks.length}
-            </div>
-            <div className="text-xs font-medium text-[var(--m3-on-surface-variant)] mt-1">
-              Downloads
-            </div>
-          </button>
-        </div>
-
-        {/* Section Navigation Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-3 border-t border-[var(--m3-outline-variant)]">
-          <button
-            type="button"
-            onClick={() => setActiveView('main')}
-            className={`min-h-[40px] px-4 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap m3-expressive-bounce ${
-              activeView === 'main'
-                ? 'm3-filled-btn'
-                : 'm3-sub-card text-[var(--m3-on-surface-variant)]'
-            }`}
-          >
-            Overview
-          </button>
-
-          {settingsContent && (
-            <button
-              type="button"
-              onClick={() => setActiveView('settings')}
-              className={`min-h-[40px] px-4 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap m3-expressive-bounce ${
-                activeView === 'settings'
-                  ? 'm3-filled-btn'
-                  : 'm3-sub-card text-[var(--m3-on-surface)]'
-              }`}
-            >
-              <Settings size={13} className="text-[var(--m3-primary)]" />
-              <span>Settings</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setActiveView('liked')}
-            className={`min-h-[40px] px-4 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap m3-expressive-bounce ${
-              activeView === 'liked'
-                ? 'm3-filled-btn'
-                : 'm3-sub-card text-[var(--m3-on-surface)]'
-            }`}
-          >
-            <ThumbsUp size={13} className="text-[var(--m3-primary)]" />
-            <span>Liked</span>
-            <span className="font-mono text-[11px] opacity-75 tabular-nums">
-              {favorites.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveView('history')}
-            className={`min-h-[40px] px-4 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap m3-expressive-bounce ${
-              activeView === 'history'
-                ? 'm3-filled-btn'
-                : 'm3-sub-card text-[var(--m3-on-surface)]'
-            }`}
-          >
-            <Clock size={13} />
-            <span>History</span>
-            <span className="font-mono text-[11px] opacity-75 tabular-nums">
-              {displayHistory.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveView('downloads')}
-            className={`min-h-[40px] px-4 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap m3-expressive-bounce ${
-              activeView === 'downloads'
-                ? 'm3-filled-btn'
-                : 'm3-sub-card text-[var(--m3-on-surface)]'
-            }`}
-          >
-            <Download size={13} />
-            <span>Downloads</span>
-            <span className="font-mono text-[11px] opacity-75 tabular-nums">
-              {downloadedTracks.length}
-            </span>
-          </button>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* SECTION 2: PLAYBACK PROFILE SUMMARY                                       */}
-      {/* ========================================================================= */}
-      <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-[18px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)] flex items-center justify-center shrink-0">
-            <Radio size={20} />
-          </div>
-          <div>
-            <h3 className="font-display text-sm sm:text-base font-extrabold text-[var(--m3-on-surface)] tracking-tight">
-              Playback & Material You engine
-            </h3>
-            <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
-              Active stream profile set to{' '}
-              <span className="font-bold text-[var(--m3-primary)]">
-                {videoQuality || '144p'}
-              </span>{' '}
-              for fast, reliable playback.
-            </p>
-          </div>
-        </div>
-
-        {(settingsContent || onOpenSettings) && (
-          <button
-            type="button"
-            onClick={() => {
-              if (settingsContent) setActiveView('settings');
-              else onOpenSettings?.();
-            }}
-            className="m3-tonal-btn min-h-[40px] px-4 text-xs shrink-0 cursor-pointer whitespace-nowrap"
-          >
-            Adjust quality
-          </button>
-        )}
-      </section>
-
-      {/* ========================================================================= */}
-      {/* SECTION 3: WATCH HISTORY CAROUSEL SECTION                                 */}
-      {/* ========================================================================= */}
-      <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3.5">
-        <div
-          onClick={() => setActiveView('history')}
-          className="flex items-center justify-between cursor-pointer group pb-3 border-b border-[var(--m3-outline-variant)]"
-        >
-          <div className="flex items-center gap-1.5">
-            <h3 className="font-display text-base sm:text-lg font-extrabold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] transition-colors tracking-tight">
-              Watch history
-            </h3>
-            <ChevronRight
-              size={18}
-              className="text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-primary)] group-hover:translate-x-0.5 transition-all"
-            />
-          </div>
-          <span className="text-xs font-bold text-[var(--m3-primary)]">
-            View all
-          </span>
-        </div>
-
-        {displayHistory.length > 0 ? (
-          <div className="flex gap-3 overflow-x-auto no-scrollbar py-0.5">
-            {displayHistory.slice(0, 15).map((item, idx) => {
-              const ytid = extractYouTubeId(item.id || item.youtubeUrl || '');
-              const thumbUrl =
-                ytid && ytid.length === 11
-                  ? `https://i.ytimg.com/vi/${ytid}/hqdefault.jpg`
-                  : item.thumbnail && !item.thumbnail.includes('unsplash')
-                  ? item.thumbnail
-                  : `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`;
-
-              return (
-                <div
-                  key={`hist-${item.id || idx}-${idx}`}
-                  onClick={() => onPlay(item)}
-                  className="m3-sub-card p-2.5 rounded-[22px] w-48 sm:w-52 shrink-0 space-y-2.5 cursor-pointer group"
+            <div className="flex items-center gap-2 shrink-0">
+              {screen === 'saved' && (
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(true)}
+                  className={`w-10 h-10 rounded-full ${GLASS_SURFACE} flex items-center justify-center cursor-pointer transition-transform active:scale-95`}
+                  style={{ color: 'var(--accent-primary)' }}
+                  aria-label="New playlist"
+                  title="New playlist"
                 >
-                  <div className="aspect-video w-full rounded-[15px] overflow-hidden bg-[var(--m3-surface-container-highest)] border border-[var(--m3-outline-variant)] relative">
-                    {idx === 0 && (
-                      <span
-                        className="absolute top-1.5 left-1.5 z-10 px-2 py-0.5 rounded-full text-white text-[10px] font-bold flex items-center gap-1"
-                        style={{ backgroundColor: 'var(--accent-primary)' }}
-                      >
-                        <Tv size={10} />
-                        Last played
-                      </span>
-                    )}
-                    <img
-                      src={thumbUrl}
-                      alt={item.title}
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        if (ytid) {
-                          (e.target as HTMLImageElement).src = `https://i.ytimg.com/vi/${ytid}/mqdefault.jpg`;
-                        }
-                      }}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                      <div
-                        className="w-9 h-9 rounded-[14px] text-white flex items-center justify-center shadow-md"
-                        style={{ backgroundColor: 'var(--accent-primary)' }}
-                      >
-                        <Play size={15} className="fill-white translate-x-0.5" />
-                      </div>
-                    </div>
-                    <span className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[10px] font-mono px-1.5 py-0.5 rounded-md tabular-nums">
-                      {item.duration || '3:30'}
-                    </span>
-                  </div>
+                  <Plus size={18} strokeWidth={2.3} />
+                </button>
+              )}
 
-                  <div className="flex items-start justify-between gap-1 px-0.5">
-                    <div className="min-w-0 flex-1">
-                      <h4 className="text-xs font-bold text-[var(--m3-on-surface)] leading-snug line-clamp-2 group-hover:text-[var(--m3-primary)] transition-colors">
-                        {item.title}
-                      </h4>
-                      <p className="text-[11px] text-[var(--m3-on-surface-variant)] mt-0.5 truncate">
-                        {item.channel}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (onOpenMetadata) onOpenMetadata(item);
-                      }}
-                      className="w-8 h-8 flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] rounded-full transition-colors shrink-0"
-                      aria-label="Track details"
-                    >
-                      <MoreVertical size={14} />
-                    </button>
-                  </div>
-                </div>
+              {onOpenShareModal && (
+                <button
+                  type="button"
+                  onClick={onOpenShareModal}
+                  className={`w-10 h-10 rounded-full ${GLASS_SURFACE} flex items-center justify-center cursor-pointer transition-transform active:scale-95`}
+                  style={{ color: 'var(--accent-primary)' }}
+                  aria-label="Share app"
+                  title="Share app"
+                >
+                  <Share2 size={16} />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onOpenAuthModal}
+                className="w-10 h-10 rounded-full p-[2px] bg-white/80 dark:bg-white/15 backdrop-blur-xl shadow-[0_4px_14px_rgba(0,0,0,0.12)] cursor-pointer transition-transform active:scale-95"
+                aria-label="Account"
+                title={validEmail ? userName : 'Sign in'}
+              >
+                {userPhoto && userPhoto.trim() ? (
+                  <img
+                    src={userPhoto}
+                    alt={userName}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                ) : (
+                  <span
+                    className="w-full h-full rounded-full flex items-center justify-center font-display text-sm font-bold text-white"
+                    style={{
+                      background:
+                        'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
+                    }}
+                  >
+                    {initialLetter}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Floating Capsule Segmented Bar (Settings | You | History | Saved) */}
+          <div
+            role="tablist"
+            aria-label="Settings and library sections"
+            className="w-full max-w-md rounded-full p-1 bg-white/60 dark:bg-white/[0.08] backdrop-blur-2xl border border-white/75 dark:border-white/[0.11] shadow-[0_4px_18px_rgba(15,23,42,0.05),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.1)] grid"
+            style={{ gridTemplateColumns: `repeat(${topSegments.length}, minmax(0, 1fr))` }}
+          >
+            {topSegments.map((seg) => {
+              const active = topSegmentValue === seg.id;
+              return (
+                <button
+                  key={seg.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleTopSegmentClick(seg.id)}
+                  className={`relative min-h-[36px] rounded-full text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center ${
+                    active
+                      ? 'text-[#0B0C0F] dark:text-[#FFFFFF]'
+                      : 'text-[#5C606C] dark:text-[#9DA3B0] hover:text-[#0B0C0F] dark:hover:text-[#FFFFFF]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="ios27GlassSegmentThumb"
+                      transition={{ type: 'spring', stiffness: 480, damping: 35 }}
+                      className="absolute inset-0 rounded-full bg-white/95 dark:bg-white/[0.18] shadow-[0_2px_10px_rgba(15,23,42,0.09),inset_0_1px_0_rgba(255,255,255,1)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.22)]"
+                    />
+                  )}
+                  <span className="relative z-10">{seg.label}</span>
+                </button>
               );
             })}
           </div>
-        ) : (
-          <div className="m3-sub-card py-7 px-4 rounded-[22px] text-center">
-            <p className="font-display text-sm font-bold text-[var(--m3-on-surface)]">
-              No watch history yet
-            </p>
-            <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1">
-              Videos you play are saved here automatically in real time.
-            </p>
-          </div>
-        )}
-      </section>
-
-      {/* ========================================================================= */}
-      {/* SECTION 4: PLAYLISTS & COLLECTIONS SECTION                                */}
-      {/* ========================================================================= */}
-      <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--m3-outline-variant)]">
-          <h3 className="font-display text-base sm:text-lg font-extrabold text-[var(--m3-on-surface)] tracking-tight">
-            Playlists & collections
-          </h3>
-          <button
-            type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="m3-tonal-btn min-h-[40px] px-4 flex items-center gap-1.5 text-xs cursor-pointer whitespace-nowrap"
-          >
-            <Plus size={15} />
-            <span>New playlist</span>
-          </button>
         </div>
+      </header>
 
-        {/* M3 Segmented Filter Bar */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-          <button
-            type="button"
-            onClick={() => setActiveFilter('recents')}
-            className={`min-h-[40px] px-4 rounded-full text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shrink-0 whitespace-nowrap m3-expressive-bounce ${
-              activeFilter === 'recents'
-                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)]'
-                : 'm3-sub-card text-[var(--m3-on-surface-variant)]'
-            }`}
-          >
-            <span>Recents</span>
-            <ChevronDown size={14} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveFilter('playlists')}
-            className={`min-h-[40px] px-4 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap m3-expressive-bounce ${
-              activeFilter === 'playlists'
-                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)]'
-                : 'm3-sub-card text-[var(--m3-on-surface-variant)]'
-            }`}
-          >
-            Playlists
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveView('liked')}
-            className="min-h-[40px] px-4 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap m3-sub-card text-[var(--m3-on-surface)] m3-expressive-bounce"
-          >
-            <ThumbsUp size={12} className="text-[var(--m3-primary)]" />
-            <span className="tabular-nums">Liked ({favorites.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveFilter('music')}
-            className={`min-h-[40px] px-4 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap m3-expressive-bounce ${
-              activeFilter === 'music'
-                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border border-[var(--accent-border)]'
-                : 'm3-sub-card text-[var(--m3-on-surface-variant)]'
-            }`}
-          >
-            Music
-          </button>
-        </div>
-
-        {/* Bordered M3 Playlist Rows */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          {/* ITEM 1: Liked videos */}
-          <div
-            onClick={() => setActiveView('liked')}
-            className="m3-sub-card p-3 rounded-[24px] flex items-center justify-between gap-3 group cursor-pointer"
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-28 sm:w-32 aspect-video rounded-[16px] overflow-hidden bg-accent-gradient border border-[var(--m3-outline-variant)] relative shrink-0 flex items-center justify-center">
-                {favorites[0] ? (
-                  <img
-                    src={
-                      extractYouTubeId(favorites[0].id || favorites[0].youtubeUrl || '')
-                        ? `https://i.ytimg.com/vi/${extractYouTubeId(
-                            favorites[0].id || favorites[0].youtubeUrl || ''
-                          )}/hqdefault.jpg`
-                        : favorites[0].thumbnail
-                    }
-                    alt="Liked videos"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                ) : null}
-                <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
-                  <ThumbsUp size={18} className="fill-white text-white" />
-                </div>
-                <span className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md tabular-nums">
-                  {favorites.length}
-                </span>
-              </div>
-
-              <div className="min-w-0">
-                <h4 className="font-display text-sm sm:text-base font-extrabold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] transition-colors truncate">
-                  Liked videos
-                </h4>
-                <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5 tabular-nums">
-                  Auto-updated · {favorites.length}{' '}
-                  {favorites.length === 1 ? 'video' : 'videos'}
-                </p>
-                {favorites[0] && (
-                  <p className="text-[11px] text-[var(--m3-primary)] truncate mt-0.5 font-semibold">
-                    Latest: {favorites[0].title}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onShowToast('Liked videos playlist options', 'info');
-              }}
-              className="w-10 h-10 flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] rounded-full transition-colors shrink-0"
-              aria-label="Liked videos options"
-            >
-              <MoreVertical size={18} />
-            </button>
-          </div>
-
-          {/* ITEM 2: Downloads */}
-          <div
-            onClick={() => setActiveView('downloads')}
-            className="m3-sub-card p-3 rounded-[24px] flex items-center justify-between gap-3 group cursor-pointer"
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-28 sm:w-32 aspect-video rounded-[16px] overflow-hidden bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 border border-[var(--m3-outline-variant)] relative shrink-0 flex items-center justify-center">
-                {downloadedTracks.length > 0 && downloadedTracks[0].thumbnail ? (
-                  <img
-                    src={downloadedTracks[0].thumbnail}
-                    alt="Downloads"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                  />
-                ) : null}
-                <div className="absolute inset-0 bg-emerald-950/35 flex items-center justify-center">
-                  <Download size={20} className="text-white drop-shadow-md" />
-                </div>
-                <span className="absolute bottom-1.5 right-1.5 bg-emerald-700/95 text-white text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md tabular-nums">
-                  {downloadedTracks.length > 0
-                    ? `${downloadedTracks.length} saved`
-                    : 'Offline'}
-                </span>
-              </div>
-
-              <div className="min-w-0">
-                <h4 className="font-display text-sm sm:text-base font-extrabold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] transition-colors truncate">
-                  Downloads
-                </h4>
-                <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5 truncate tabular-nums">
-                  {downloadedTracks.length > 0
-                    ? `${downloadedTracks.length} tracks · Saved on device`
-                    : 'Saved on device · Offline ready'}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setActiveView('downloads');
-              }}
-              className="w-10 h-10 flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] rounded-full transition-colors shrink-0"
-              aria-label="Open downloads"
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
-
-          {/* ITEM 3: Playlist "Song" */}
-          <div
-            onClick={() => {
-              if (playlists.length > 0) {
-                setSelectedPlaylistId(playlists[0].id);
-              } else {
-                onCreatePlaylist('Song', 'Public Playlist');
-                onShowToast('Opened playlist: Song', 'info');
-              }
-            }}
-            className="m3-sub-card p-3 rounded-[24px] flex items-center justify-between gap-3 group cursor-pointer"
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-28 sm:w-32 aspect-video rounded-[16px] overflow-hidden bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 border border-[var(--m3-outline-variant)] relative shrink-0 flex items-center justify-center">
-                {playlists[0]?.tracks?.[0]?.thumbnail ? (
-                  <img
-                    src={playlists[0].tracks[0].thumbnail}
-                    alt="Song"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                ) : (
-                  <Music2 size={24} className="text-white/90" />
-                )}
-                <div className="absolute right-0 top-0 bottom-0 w-10 bg-black/65 border-l border-white/15 flex items-center justify-center">
-                  <ListPlus size={16} className="text-white" />
-                </div>
-              </div>
-
-              <div className="min-w-0">
-                <h4 className="font-display text-sm sm:text-base font-extrabold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] transition-colors truncate">
-                  Song
-                </h4>
-                <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
-                  Public · Playlist
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onShowToast('Playlist options for Song', 'info');
-              }}
-              className="w-10 h-10 flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] rounded-full transition-colors shrink-0"
-              aria-label="Playlist options"
-            >
-              <MoreVertical size={18} />
-            </button>
-          </div>
-
-          {/* Dynamic User Playlists */}
-          {playlists.map((playlist, idx) => {
-            if (playlist.name === 'Song') return null;
-            const coverThumb = playlist.tracks[0]?.thumbnail || '';
-
-            return (
-              <div
-                key={`lib-playlist-${playlist.id}-${idx}`}
-                onClick={() => setSelectedPlaylistId(playlist.id)}
-                className="m3-sub-card p-3 rounded-[24px] flex items-center justify-between gap-3 group cursor-pointer"
+      {/* ===================================================================== */}
+      {/* 2. OVERVIEW SCREEN (iOS 27 Liquid Glass Spatial Bento & Inset Groups) */}
+      {/* ===================================================================== */}
+      {screen === 'overview' && (
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* LEFT COLUMN (7 cols on desktop): Glass Account Tile, Continue Watching, Recents, Playlists */}
+            <div className="lg:col-span-7 space-y-6">
+              {/* iOS 27 Spatial Account Glass Card */}
+              <button
+                type="button"
+                onClick={onOpenAuthModal}
+                className={`w-full rounded-[26px] p-4 sm:p-5 ${GLASS_SURFACE} flex items-center justify-between gap-4 text-left cursor-pointer transition-transform active:scale-[0.99]`}
               >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-28 sm:w-32 aspect-video rounded-[16px] overflow-hidden bg-[var(--m3-surface-container-highest)] border border-[var(--m3-outline-variant)] relative shrink-0 flex items-center justify-center">
-                    {coverThumb ? (
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-[62px] h-[62px] rounded-full p-[2.5px] bg-white/90 dark:bg-white/15 shadow-[0_6px_18px_rgba(0,0,0,0.12)] shrink-0">
+                    {userPhoto && userPhoto.trim() ? (
                       <img
-                        src={coverThumb}
-                        alt={playlist.name}
+                        src={userPhoto}
+                        alt={userName}
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        className="w-full h-full rounded-full object-cover"
                       />
                     ) : (
-                      <Music2 size={22} className="text-[var(--m3-primary)]" />
+                      <div
+                        className="w-full h-full rounded-full text-white flex items-center justify-center font-display text-[23px] font-bold"
+                        style={{
+                          background:
+                            'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
+                        }}
+                      >
+                        {initialLetter}
+                      </div>
                     )}
-                    <div className="absolute right-0 top-0 bottom-0 w-10 bg-black/65 border-l border-white/15 flex flex-col items-center justify-center text-white">
-                      <span className="text-[10px] font-mono font-bold tabular-nums">
-                        {playlist.tracks.length}
-                      </span>
-                      <ListPlus size={14} />
-                    </div>
                   </div>
 
                   <div className="min-w-0">
-                    <h4 className="font-display text-sm sm:text-base font-extrabold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] transition-colors truncate">
-                      {playlist.name}
-                    </h4>
-                    <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5 tabular-nums">
-                      Playlist · {playlist.tracks.length}{' '}
-                      {playlist.tracks.length === 1 ? 'video' : 'videos'}
+                    <div className="font-display text-[20px] font-bold tracking-[-0.02em] text-[#0B0C0F] dark:text-[#F5F6FA] truncate">
+                      {userName}
+                    </div>
+                    <p className="text-[13px] text-[#5C606C] dark:text-[#9DA3B0] flex flex-wrap items-center gap-x-1.5 mt-0.5">
+                      <span>{userHandle}</span>
+                      {validEmail ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="truncate max-w-[200px]">{validEmail}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>Sign in to sync library</span>
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDeletePlaylist(playlist.id);
-                    onShowToast('Playlist removed', 'info');
-                  }}
-                  className="w-10 h-10 flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-primary)] rounded-full transition-colors shrink-0"
-                  title="Delete playlist"
-                  aria-label={`Delete ${playlist.name}`}
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+                <span className="w-8 h-8 rounded-full bg-black/[0.04] dark:bg-white/[0.08] flex items-center justify-center shrink-0">
+                  <ChevronRight size={16} className="text-[#7D8290] dark:text-[#9DA3B0]" />
+                </span>
+              </button>
 
-      {/* ========================================================================= */}
-      {/* SECTION 5: MERGED SETTINGS & PREFERENCES (INLINE EDGE-TO-EDGE)            */}
-      {/* ========================================================================= */}
-      {settingsContent && (
-        <div id="you-settings-section" className="w-full space-y-2.5">
-          {settingsContent}
+              {/* Continue Watching — Concentric Liquid Glass Spotlight */}
+              <section className="space-y-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[#0B0C0F] dark:text-[#F5F6FA]">
+                    Continue Watching
+                  </h2>
+                  {continueTrack && (
+                    <button
+                      type="button"
+                      onClick={() => setScreen('history')}
+                      className="text-[13px] font-semibold cursor-pointer hover:opacity-75 transition-opacity"
+                      style={{ color: 'var(--accent-primary)' }}
+                    >
+                      See All
+                    </button>
+                  )}
+                </div>
+
+                <div className={`rounded-[26px] p-2.5 sm:p-3 ${GLASS_SURFACE}`}>
+                  {continueTrack ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-stretch">
+                      <div
+                        onClick={() => onPlay(continueTrack)}
+                        className="sm:col-span-6 relative aspect-video sm:aspect-auto sm:min-h-[186px] rounded-[18px] bg-black overflow-hidden cursor-pointer group"
+                      >
+                        <img
+                          src={resolveTrackThumb(continueTrack)}
+                          alt={continueTrack.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-full bg-white/82 dark:bg-black/55 backdrop-blur-xl border border-white/70 dark:border-white/25 text-[#0B0C0F] dark:text-white flex items-center justify-center shadow-lg transition-transform group-hover:scale-105">
+                            <Play size={18} className="fill-current ml-0.5" />
+                          </div>
+                        </div>
+                        {continueTrack.duration && (
+                          <span className="absolute bottom-2.5 right-2.5 bg-black/65 backdrop-blur-md text-white text-[11px] font-mono px-2 py-0.5 rounded-full tabular-nums">
+                            {continueTrack.duration}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="sm:col-span-6 px-2 py-1.5 sm:py-2 flex flex-col justify-between gap-4">
+                        <div>
+                          <p className="text-[12px] font-medium text-[#5C606C] dark:text-[#9DA3B0]">
+                            Up Next · {isDataSaverMode ? `Data Saver ${videoQuality}` : 'HD'}
+                          </p>
+                          <h3
+                            onClick={() => onPlay(continueTrack)}
+                            className="mt-1 font-display text-[17px] font-bold text-[#0B0C0F] dark:text-[#F5F6FA] leading-snug line-clamp-2 cursor-pointer"
+                          >
+                            {continueTrack.title}
+                          </h3>
+                          <p className="mt-1 text-[13px] text-[#5C606C] dark:text-[#9DA3B0] truncate">
+                            {continueTrack.channel || continueTrack.artist}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onPlay(continueTrack)}
+                            className="flex-1 min-h-[42px] px-4 rounded-full text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-transform active:scale-[0.98] shadow-[0_6px_16px_var(--accent-glow)]"
+                            style={{ backgroundColor: 'var(--accent-primary)' }}
+                          >
+                            <Play size={14} className="fill-white" />
+                            <span>Resume</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onOpenMetadata?.(continueTrack)}
+                            className="w-[42px] h-[42px] rounded-full bg-black/[0.05] dark:bg-white/[0.09] text-[#0B0C0F] dark:text-[#F5F6FA] flex items-center justify-center cursor-pointer hover:opacity-80 shrink-0"
+                            aria-label="More options"
+                          >
+                            <MoreHorizontal size={17} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-6 text-center space-y-1.5">
+                      <p className="text-[16px] font-semibold text-[#0B0C0F] dark:text-[#F5F6FA]">
+                        Nothing Playing Yet
+                      </p>
+                      <p className="text-[13px] text-[#5C606C] dark:text-[#9DA3B0] max-w-sm mx-auto">
+                        Videos and tracks played from Subscriptions or Search appear here for instant resume.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* Recently Watched Horizontal Shelf */}
+              {recentStrip.length > 0 && (
+                <section className="space-y-2.5">
+                  <div className="flex items-center justify-between px-1">
+                    <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[#0B0C0F] dark:text-[#F5F6FA]">
+                      Recently Watched
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setScreen('history')}
+                      className="text-[13px] font-semibold cursor-pointer hover:opacity-75 transition-opacity"
+                      style={{ color: 'var(--accent-primary)' }}
+                    >
+                      See All
+                    </button>
+                  </div>
+
+                  <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+                    {recentStrip.map((item, idx) => (
+                      <div
+                        key={`ios27-recent-${item.id || idx}-${idx}`}
+                        onClick={() => onPlay(item)}
+                        className="w-[180px] sm:w-[200px] shrink-0 group cursor-pointer space-y-2"
+                      >
+                        <div className="aspect-video w-full rounded-[18px] overflow-hidden bg-black/10 dark:bg-white/10 relative border border-white/70 dark:border-white/[0.11] shadow-[0_4px_14px_rgba(15,23,42,0.08)]">
+                          <img
+                            src={resolveTrackThumb(item)}
+                            alt={item.title}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                          />
+                          <span className="absolute bottom-1.5 right-1.5 bg-black/65 backdrop-blur-md text-white text-[10px] font-mono px-1.5 py-0.5 rounded-full tabular-nums">
+                            {item.duration || '3:30'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-start justify-between gap-1 px-1">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-[13px] font-semibold text-[#0B0C0F] dark:text-[#F5F6FA] leading-snug line-clamp-2">
+                              {item.title}
+                            </h3>
+                            <p className="text-[12px] text-[#5C606C] dark:text-[#9DA3B0] truncate mt-0.5">
+                              {item.channel || item.artist}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenMetadata?.(item);
+                            }}
+                            className="w-7 h-7 rounded-full flex items-center justify-center text-[#7D8290] hover:text-[#0B0C0F] dark:hover:text-white shrink-0 cursor-pointer"
+                            aria-label="Details"
+                          >
+                            <MoreHorizontal size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Playlists — Liquid Glass Grouped List */}
+              <section className="space-y-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[#0B0C0F] dark:text-[#F5F6FA]">
+                    Playlists
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateModal(true)}
+                    className={`min-h-[34px] px-3.5 rounded-full ${GLASS_SURFACE} text-[12px] font-semibold flex items-center gap-1 cursor-pointer transition-transform active:scale-95`}
+                    style={{ color: 'var(--accent-primary)' }}
+                  >
+                    <Plus size={14} strokeWidth={2.4} />
+                    <span>New</span>
+                  </button>
+                </div>
+
+                <div className={`rounded-[24px] ${GLASS_SURFACE} overflow-hidden`}>
+                  {playlists.length === 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowCreateModal(true)}
+                      className="w-full px-4 py-5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors"
+                    >
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-12 h-12 rounded-[14px] bg-black/[0.05] dark:bg-white/[0.08] flex items-center justify-center">
+                          <Plus size={20} style={{ color: 'var(--accent-primary)' }} />
+                        </div>
+                        <div>
+                          <div className="text-[15px] font-semibold text-[#0B0C0F] dark:text-[#F5F6FA]">
+                            Create Your First Playlist
+                          </div>
+                          <div className="text-[12.5px] text-[#5C606C] dark:text-[#9DA3B0]">
+                            Curate favorite videos and music into custom lists
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight size={17} className="text-[#8E93A0]" />
+                    </button>
+                  ) : (
+                    playlists.map((playlist, idx) => {
+                      const coverThumb = playlist.tracks[0]?.thumbnail || '';
+                      const isLast = idx === playlists.length - 1;
+                      return (
+                        <div
+                          key={`ios27-playlist-${playlist.id}-${idx}`}
+                          onClick={() => setSelectedPlaylistId(playlist.id)}
+                          className="relative px-4 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <div className="w-12 h-12 rounded-[14px] overflow-hidden bg-black/[0.06] dark:bg-white/[0.08] shrink-0 flex items-center justify-center border border-white/60 dark:border-white/[0.09]">
+                              {coverThumb ? (
+                                <img
+                                  src={coverThumb}
+                                  alt={playlist.name}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <ListMusic size={20} className="text-[#8E93A0]" />
+                              )}
+                            </div>
+
+                            <div className="min-w-0">
+                              <div className="text-[15px] font-semibold text-[#0B0C0F] dark:text-[#F5F6FA] truncate">
+                                {playlist.name}
+                              </div>
+                              <div className="text-[12.5px] text-[#5C606C] dark:text-[#9DA3B0] tabular-nums">
+                                {playlist.tracks.length}{' '}
+                                {playlist.tracks.length === 1 ? 'video' : 'videos'}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeletePlaylist(playlist.id);
+                                onShowToast('Playlist removed', 'info');
+                              }}
+                              className="w-9 h-9 rounded-full flex items-center justify-center text-[#8E93A0] hover:text-[#FF3B30] cursor-pointer transition-colors"
+                              aria-label={`Delete ${playlist.name}`}
+                              title="Delete playlist"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                            <ChevronRight size={17} className="text-[#8E93A0]" />
+                          </div>
+
+                          {!isLast && (
+                            <span className="pointer-events-none absolute bottom-0 left-[78px] right-4 h-px bg-black/[0.06] dark:bg-white/[0.08]" />
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </section>
+            </div>
+
+            {/* RIGHT COLUMN (5 cols on desktop): iOS 27 Control Glass Tiles + Separated Settings Groups */}
+            <div className="lg:col-span-5 space-y-6">
+              {/* GROUP 1: iOS 27 2x2 LIQUID GLASS LIBRARY TILES */}
+              <section className="space-y-2">
+                <h2 className="px-2 text-[13px] font-semibold text-[#5C606C] dark:text-[#9DA3B0]">
+                  Library
+                </h2>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setScreen('history')}
+                    className={`rounded-[22px] p-4 ${GLASS_SURFACE} text-left flex flex-col justify-between min-h-[112px] cursor-pointer transition-transform active:scale-[0.97] group`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <LiquidGlassTileIcon tintBg="linear-gradient(145deg, #0A84FF, #0066D6)">
+                        <Clock size={17} strokeWidth={2.2} />
+                      </LiquidGlassTileIcon>
+                      <ChevronRight size={16} className="text-[#8E93A0] group-hover:translate-x-0.5 transition-transform" />
+                    </div>
+                    <div className="mt-3">
+                      <div className="font-display text-[22px] font-bold text-[#0B0C0F] dark:text-[#F5F6FA] tabular-nums leading-none">
+                        {history.length}
+                      </div>
+                      <div className="text-[12.5px] font-medium text-[#5C606C] dark:text-[#9DA3B0] mt-1">
+                        Watch History
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openSaved('liked')}
+                    className={`rounded-[22px] p-4 ${GLASS_SURFACE} text-left flex flex-col justify-between min-h-[112px] cursor-pointer transition-transform active:scale-[0.97] group`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <LiquidGlassTileIcon tintBg="linear-gradient(145deg, #FF375F, #D70040)">
+                        <ThumbsUp size={16} strokeWidth={2.2} />
+                      </LiquidGlassTileIcon>
+                      <ChevronRight size={16} className="text-[#8E93A0] group-hover:translate-x-0.5 transition-transform" />
+                    </div>
+                    <div className="mt-3">
+                      <div className="font-display text-[22px] font-bold text-[#0B0C0F] dark:text-[#F5F6FA] tabular-nums leading-none">
+                        {favorites.length}
+                      </div>
+                      <div className="text-[12.5px] font-medium text-[#5C606C] dark:text-[#9DA3B0] mt-1">
+                        Liked Videos
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openSaved('downloads')}
+                    className={`rounded-[22px] p-4 ${GLASS_SURFACE} text-left flex flex-col justify-between min-h-[112px] cursor-pointer transition-transform active:scale-[0.97] group`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <LiquidGlassTileIcon tintBg="linear-gradient(145deg, #5E5CE6, #3634A3)">
+                        <Download size={17} strokeWidth={2.2} />
+                      </LiquidGlassTileIcon>
+                      <ChevronRight size={16} className="text-[#8E93A0] group-hover:translate-x-0.5 transition-transform" />
+                    </div>
+                    <div className="mt-3">
+                      <div className="font-display text-[22px] font-bold text-[#0B0C0F] dark:text-[#F5F6FA] tabular-nums leading-none">
+                        {downloadedTracks.length}
+                      </div>
+                      <div className="text-[12.5px] font-medium text-[#5C606C] dark:text-[#9DA3B0] mt-1">
+                        Downloads
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (playlists.length > 0) setSelectedPlaylistId(playlists[0].id);
+                      else setShowCreateModal(true);
+                    }}
+                    className={`rounded-[22px] p-4 ${GLASS_SURFACE} text-left flex flex-col justify-between min-h-[112px] cursor-pointer transition-transform active:scale-[0.97] group`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <LiquidGlassTileIcon tintBg="linear-gradient(145deg, #FF9F0A, #D97706)">
+                        <FolderHeart size={17} strokeWidth={2.2} />
+                      </LiquidGlassTileIcon>
+                      <ChevronRight size={16} className="text-[#8E93A0] group-hover:translate-x-0.5 transition-transform" />
+                    </div>
+                    <div className="mt-3">
+                      <div className="font-display text-[22px] font-bold text-[#0B0C0F] dark:text-[#F5F6FA] tabular-nums leading-none">
+                        {playlists.length}
+                      </div>
+                      <div className="text-[12.5px] font-medium text-[#5C606C] dark:text-[#9DA3B0] mt-1">
+                        Playlists
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              </section>
+
+              {/* GROUP 2: AI MUSIC STREAM (Separated Liquid Glass Settings Group) */}
+              <section className="space-y-2">
+                <h2 className="px-2 text-[13px] font-semibold text-[#5C606C] dark:text-[#9DA3B0]">
+                  AI Music Stream
+                </h2>
+
+                <div className={`rounded-[24px] ${GLASS_SURFACE} overflow-hidden`}>
+                  {(resolvedMusicSettings || onOpenSettings) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (resolvedMusicSettings) setScreen('music-settings');
+                        else onOpenSettings?.();
+                      }}
+                      className="relative w-full min-h-[58px] px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-black/[0.025] dark:hover:bg-white/[0.04] transition-colors"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <LiquidGlassTileIcon tintBg="linear-gradient(145deg, #FA2D48, #FF5E62)">
+                          <Music2 size={17} strokeWidth={2.2} />
+                        </LiquidGlassTileIcon>
+                        <div className="min-w-0">
+                          <div className="text-[15px] font-semibold text-[#0B0C0F] dark:text-[#F5F6FA] truncate">
+                            AI Music Stream Settings
+                          </div>
+                          <div className="text-[12px] text-[#5C606C] dark:text-[#9DA3B0] truncate">
+                            Quality, audio, themes &amp; YouTube sync
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight size={17} className="text-[#8E93A0] shrink-0" />
+                      <span className="pointer-events-none absolute bottom-0 left-[64px] right-4 h-px bg-black/[0.06] dark:bg-white/[0.08]" />
+                    </button>
+                  )}
+
+                  {onToggleDataSaverMode && (
+                    <div className="relative w-full min-h-[58px] px-4 py-3 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <LiquidGlassTileIcon tintBg="linear-gradient(145deg, #30D158, #16A34A)">
+                          <Zap size={17} strokeWidth={2.2} />
+                        </LiquidGlassTileIcon>
+                        <div className="min-w-0">
+                          <div className="text-[15px] font-semibold text-[#0B0C0F] dark:text-[#F5F6FA] truncate">
+                            Data Saver
+                          </div>
+                          <div className="text-[12px] text-[#5C606C] dark:text-[#9DA3B0] truncate">
+                            {isDataSaverMode
+                              ? `Active · ${videoQuality || '144p'} low-bandwidth`
+                              : 'Adaptive HD streaming'}
+                          </div>
+                        </div>
+                      </div>
+                      <IOS27Switch
+                        checked={isDataSaverMode}
+                        onChange={onToggleDataSaverMode}
+                        label="Toggle Data Saver Mode"
+                      />
+                      <span className="pointer-events-none absolute bottom-0 left-[64px] right-4 h-px bg-black/[0.06] dark:bg-white/[0.08]" />
+                    </div>
+                  )}
+
+                  {onSyncYouTubeHistory && (
+                    <button
+                      type="button"
+                      onClick={() => onSyncYouTubeHistory()}
+                      disabled={isYouTubeSyncing}
+                      className="relative w-full min-h-[54px] px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-black/[0.025] dark:hover:bg-white/[0.04] transition-colors disabled:opacity-60"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <LiquidGlassTileIcon tintBg="linear-gradient(145deg, #0A84FF, #0284C7)">
+                          <RefreshCw
+                            size={16}
+                            strokeWidth={2.2}
+                            className={isYouTubeSyncing ? 'animate-spin' : ''}
+                          />
+                        </LiquidGlassTileIcon>
+                        <span className="text-[15px] font-semibold text-[#0B0C0F] dark:text-[#F5F6FA] truncate">
+                          {isYouTubeSyncing ? 'Syncing Library...' : 'Sync YouTube Library'}
+                        </span>
+                      </div>
+                      <ChevronRight size={17} className="text-[#8E93A0] shrink-0" />
+                      <span className="pointer-events-none absolute bottom-0 left-[64px] right-4 h-px bg-black/[0.06] dark:bg-white/[0.08]" />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onOpenChannelDetails) onOpenChannelDetails(userName);
+                      else onShowToast(`Viewing channel for ${userName}`, 'info');
+                    }}
+                    className="w-full min-h-[54px] px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-black/[0.025] dark:hover:bg-white/[0.04] transition-colors"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <LiquidGlassTileIcon tintBg="linear-gradient(145deg, #32ADE6, #0891B2)">
+                        <Compass size={17} strokeWidth={2.2} />
+                      </LiquidGlassTileIcon>
+                      <span className="text-[15px] font-semibold text-[#0B0C0F] dark:text-[#F5F6FA] truncate">
+                        Your Channel
+                      </span>
+                    </div>
+                    <ChevronRight size={17} className="text-[#8E93A0] shrink-0" />
+                  </button>
+                </div>
+              </section>
+
+              {/* GROUP 3: GEOTV (Completely Separate Liquid Glass Settings Group) */}
+              {geoTvSettingsContent && (
+                <section className="space-y-2">
+                  <h2 className="px-2 text-[13px] font-semibold text-[#5C606C] dark:text-[#9DA3B0]">
+                    GeoTV
+                  </h2>
+
+                  <div className={`rounded-[24px] ${GLASS_SURFACE} overflow-hidden`}>
+                    <button
+                      type="button"
+                      onClick={() => setScreen('geotv-settings')}
+                      className="w-full min-h-[60px] px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-black/[0.025] dark:hover:bg-white/[0.04] transition-colors"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <LiquidGlassTileIcon tintBg="linear-gradient(145deg, #5E5CE6, #AF52DE)">
+                          <Tv size={17} strokeWidth={2.2} />
+                        </LiquidGlassTileIcon>
+                        <div className="min-w-0">
+                          <div className="text-[15px] font-semibold text-[#0B0C0F] dark:text-[#F5F6FA] truncate">
+                            GeoTV Settings
+                          </div>
+                          <div className="text-[12px] text-[#5C606C] dark:text-[#9DA3B0] truncate">
+                            Live TV stream mode, 144p lock, EPG cache &amp; PIN lock
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight size={17} className="text-[#8E93A0] shrink-0" />
+                    </button>
+                  </div>
+                </section>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Material 3 Expressive Create Playlist Modal */}
+      {/* ===================================================================== */}
+      {/* 3. DRILL-DOWN: WATCH HISTORY                                          */}
+      {/* ===================================================================== */}
+      {screen === 'history' && (
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <YouTubeHistory
+            historyTracks={history}
+            onPlay={onPlay}
+            onDownload={onDownload}
+            currentTrackId={currentTrackId}
+            onRemoveFromHistory={onRemoveFromHistory}
+            onClearHistory={onClearHistory}
+            onOpenAddToPlaylist={onOpenAddToPlaylist}
+            onOpenMetadata={onOpenMetadata}
+            onShowToast={onShowToast}
+            onSyncYouTubeHistory={onSyncYouTubeHistory}
+            isSyncing={isYouTubeSyncing}
+          />
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* 4. DRILL-DOWN: SAVED (iOS 27 Glass Capsule Switch: Liked | Downloads) */}
+      {/* ===================================================================== */}
+      {screen === 'saved' && (
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-5">
+          <div className="w-full max-w-sm rounded-full p-1 bg-white/60 dark:bg-white/[0.08] backdrop-blur-2xl border border-white/75 dark:border-white/[0.11] grid grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setSavedSubTab('liked')}
+              className={`relative min-h-[38px] rounded-full text-[13px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                savedSubTab === 'liked'
+                  ? 'text-[#0B0C0F] dark:text-[#FFFFFF]'
+                  : 'text-[#5C606C] dark:text-[#9DA3B0]'
+              }`}
+            >
+              {savedSubTab === 'liked' && (
+                <motion.span
+                  layoutId="ios27SavedSubThumb"
+                  transition={{ type: 'spring', stiffness: 480, damping: 35 }}
+                  className="absolute inset-0 rounded-full bg-white/95 dark:bg-white/[0.18] shadow-[0_2px_10px_rgba(15,23,42,0.09)]"
+                />
+              )}
+              <span className="relative z-10">Liked</span>
+              <span className="relative z-10 text-[12px] opacity-70 tabular-nums">
+                {favorites.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSavedSubTab('downloads')}
+              className={`relative min-h-[38px] rounded-full text-[13px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                savedSubTab === 'downloads'
+                  ? 'text-[#0B0C0F] dark:text-[#FFFFFF]'
+                  : 'text-[#5C606C] dark:text-[#9DA3B0]'
+              }`}
+            >
+              {savedSubTab === 'downloads' && (
+                <motion.span
+                  layoutId="ios27SavedSubThumb"
+                  transition={{ type: 'spring', stiffness: 480, damping: 35 }}
+                  className="absolute inset-0 rounded-full bg-white/95 dark:bg-white/[0.18] shadow-[0_2px_10px_rgba(15,23,42,0.09)]"
+                />
+              )}
+              <span className="relative z-10">Downloads</span>
+              <span className="relative z-10 text-[12px] opacity-70 tabular-nums">
+                {downloadedTracks.length}
+              </span>
+            </button>
+          </div>
+
+          {savedSubTab === 'liked' ? (
+            <YouTubeLikedVideos
+              likedTracks={favorites}
+              onPlay={onPlay}
+              onDownload={onDownload}
+              currentTrackId={currentTrackId}
+              onToggleLiked={onToggleFavorite}
+              onOpenAddToPlaylist={onOpenAddToPlaylist}
+              onOpenMetadata={onOpenMetadata}
+              onShowToast={onShowToast}
+              userName={userName}
+            />
+          ) : (
+            <YouTubeDownloads
+              downloadedTracks={downloadedTracks}
+              onPlay={onPlay}
+              currentTrackId={currentTrackId}
+              onRemoveDownload={onRemoveDownload}
+              onClearAllDownloads={onClearAllDownloads}
+              onOpenAddToPlaylist={onOpenAddToPlaylist}
+              onOpenMetadata={onOpenMetadata}
+              onShowToast={onShowToast}
+              onBack={() => setScreen('overview')}
+            />
+          )}
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* 5. SETTINGS TAB: SEPARATED AI MUSIC STREAM & GEOTV SWITCHER           */}
+      {/* ===================================================================== */}
+      {(screen === 'music-settings' || screen === 'geotv-settings') && hasSettings && (
+        <div className="relative z-10 w-full pt-1 pb-4 space-y-4">
+          {resolvedMusicSettings && geoTvSettingsContent && (
+            <div className="w-full max-w-4xl mx-auto px-4 sm:px-6">
+              <div className="w-full rounded-[16px] p-1 bg-black/[0.05] dark:bg-white/[0.08] grid grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setScreen('music-settings')}
+                  className={`relative h-[38px] rounded-[12px] text-[13px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                    screen === 'music-settings'
+                      ? 'text-[#0B0C0F] dark:text-[#FFFFFF]'
+                      : 'text-[#5C606C] dark:text-[#9DA3B0] hover:text-[#0B0C0F] dark:hover:text-[#FFFFFF]'
+                  }`}
+                >
+                  {screen === 'music-settings' && (
+                    <motion.span
+                      layoutId="ios27SettingsAppThumb"
+                      transition={{ type: 'spring', stiffness: 480, damping: 35 }}
+                      className="absolute inset-0 rounded-[12px] bg-white dark:bg-[#232630] shadow-[0_2px_8px_rgba(15,23,42,0.09)]"
+                    />
+                  )}
+                  <Music2 size={14} className="relative z-10" />
+                  <span className="relative z-10">AI Music Stream</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setScreen('geotv-settings')}
+                  className={`relative h-[38px] rounded-[12px] text-[13px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                    screen === 'geotv-settings'
+                      ? 'text-[#0B0C0F] dark:text-[#FFFFFF]'
+                      : 'text-[#5C606C] dark:text-[#9DA3B0] hover:text-[#0B0C0F] dark:hover:text-[#FFFFFF]'
+                  }`}
+                >
+                  {screen === 'geotv-settings' && (
+                    <motion.span
+                      layoutId="ios27SettingsAppThumb"
+                      transition={{ type: 'spring', stiffness: 480, damping: 35 }}
+                      className="absolute inset-0 rounded-[12px] bg-white dark:bg-[#232630] shadow-[0_2px_8px_rgba(15,23,42,0.09)]"
+                    />
+                  )}
+                  <Tv size={14} className="relative z-10" />
+                  <span className="relative z-10">GeoTV</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {screen === 'music-settings' && resolvedMusicSettings}
+          {screen === 'geotv-settings' && geoTvSettingsContent}
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* 7. iOS 27 LIQUID GLASS SHEET MODAL: NEW PLAYLIST                      */}
+      {/* ===================================================================== */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 select-none animate-fade-in">
-          <div className="w-full max-w-md bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline)] rounded-[30px] p-6 m3-elevation-3 space-y-4">
-            <h3 className="font-display text-lg font-extrabold text-[var(--m3-on-surface)] flex items-center gap-3">
-              <div className="w-10 h-10 rounded-[16px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center">
-                <ListPlus size={18} />
-              </div>
-              <span>Create playlist</span>
-            </h3>
+        <div
+          onClick={() => setShowCreateModal(false)}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-md sm:p-4 select-none animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-md bg-white/88 dark:bg-[#191B22]/90 backdrop-blur-3xl border border-white/80 dark:border-white/[0.13] rounded-t-[30px] sm:rounded-[28px] shadow-[0_24px_60px_rgba(0,0,0,0.3)] overflow-hidden pb-[env(safe-area-inset-bottom,0px)]"
+          >
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1">
+              <span className="w-9 h-[5px] rounded-full bg-black/15 dark:bg-white/25" />
+            </div>
 
-            <form onSubmit={handleCreate} className="space-y-3.5">
-              <div>
-                <label className="text-xs font-bold text-[var(--m3-on-surface-variant)] block mb-1.5">
-                  Playlist title
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newPlaylistName}
-                  onChange={(e) => setNewPlaylistName(e.target.value)}
-                  placeholder="e.g. Late Night Favorites"
-                  className="w-full h-11 px-4 bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-[16px] text-sm font-medium text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-variant)] focus:outline-none focus:border-[var(--accent-primary)]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-[var(--m3-on-surface-variant)] block mb-1.5">
-                  Description (optional)
-                </label>
-                <input
-                  type="text"
-                  value={newPlaylistDesc}
-                  onChange={(e) => setNewPlaylistDesc(e.target.value)}
-                  placeholder="e.g. Hand-picked songs for chill vibes"
-                  className="w-full h-11 px-4 bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-[16px] text-sm font-medium text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-variant)] focus:outline-none focus:border-[var(--accent-primary)]"
-                />
-              </div>
-
-              <div className="flex gap-2.5 pt-2">
+            <form onSubmit={handleCreate}>
+              <div className="px-5 h-14 flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08]">
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="flex-1 min-h-[44px] text-xs font-bold text-[var(--m3-on-surface)] m3-sub-card rounded-full cursor-pointer m3-expressive-bounce"
+                  className="min-h-[38px] px-3.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] text-[13px] font-semibold text-[#0B0C0F] dark:text-[#F5F6FA] cursor-pointer transition-opacity hover:opacity-80"
                 >
                   Cancel
                 </button>
+                <h3 className="font-display text-[16px] font-bold text-[#0B0C0F] dark:text-[#F5F6FA]">
+                  New Playlist
+                </h3>
                 <button
                   type="submit"
-                  className="flex-1 min-h-[44px] text-xs m3-filled-btn cursor-pointer"
+                  disabled={!newPlaylistName.trim()}
+                  className="min-h-[38px] px-4 rounded-full text-white text-[13px] font-semibold cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-40"
+                  style={{ backgroundColor: 'var(--accent-primary)' }}
                 >
                   Create
                 </button>
+              </div>
+
+              <div className="p-5 space-y-3">
+                <div className="rounded-[18px] bg-white/80 dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.09] overflow-hidden divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                  <input
+                    type="text"
+                    required
+                    value={newPlaylistName}
+                    onChange={(e) => setNewPlaylistName(e.target.value)}
+                    placeholder="Playlist title"
+                    className="w-full h-12 px-4 bg-transparent text-[15px] text-[#0B0C0F] dark:text-[#F5F6FA] placeholder:text-[#7D8290] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={newPlaylistDesc}
+                    onChange={(e) => setNewPlaylistDesc(e.target.value)}
+                    placeholder="Description (optional)"
+                    className="w-full h-12 px-4 bg-transparent text-[15px] text-[#0B0C0F] dark:text-[#F5F6FA] placeholder:text-[#7D8290] focus:outline-none"
+                  />
+                </div>
               </div>
             </form>
           </div>

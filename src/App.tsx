@@ -24,6 +24,7 @@ import { DownloadsView } from './views/DownloadsView';
 import { useGeoTvState } from './geotv/useGeoTvState';
 import { MiniPlayerPiP } from './geotv/components/MiniPlayerPiP';
 import { LockScreen } from './geotv/components/LockScreen';
+import { GeoTvSettingsSection } from './geotv/components/GeoTvSettingsSection';
 import { SplashScreen } from './components/SplashScreen';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
 import { InAppWebViewModal } from './components/InAppWebViewModal';
@@ -31,9 +32,7 @@ import { AndroidNativeExporterModal } from './components/AndroidNativeExporterMo
 import { NotificationsModal } from './components/NotificationsModal';
 import { CreateActionModal } from './components/CreateActionModal';
 import { VideoQualitySelectorModal, QualityOptionId } from './components/VideoQualitySelectorModal';
-import { GlobalYouTubePlayer } from './components/GlobalYouTubePlayer';
-import { VideoMiniPlayer } from './components/VideoMiniPlayer';
-import { YouTubeStandardWebPlayer } from './components/YouTubeStandardWebPlayer';
+import { SimpleVideoPlayer } from './components/SimpleVideoPlayer';
 import { MobileAuthModal } from './components/MobileAuthModal';
 import { applyAccentTheme } from './utils/accentTheme';
 import { JanmashtamiParticles, JanmashtamiModal } from './components/JanmashtamiEffect';
@@ -41,9 +40,10 @@ import { LaxmiPujaParticles, LaxmiPujaModal } from './components/LaxmiPujaEffect
 import { isJanmashtamiActive } from './utils/janmashtami';
 import { extractYouTubeId, isTrackLiked } from './utils/youtube';
 import { getChannelAvatar } from './utils/channelLogos';
+import { PullToRefresh } from './components/PullToRefresh';
 import { Play, Tv, Maximize2 } from 'lucide-react';
 
-const TAB_ORDER: TabType[] = ['subscriptions', 'tv', 'search', 'library', 'downloads'];
+const TAB_ORDER: TabType[] = ['tv', 'subscriptions', 'search', 'library', 'downloads'];
 
 export default function App() {
   const [showSplash, setShowSplash] = useState<boolean>(true);
@@ -64,18 +64,8 @@ export default function App() {
     setIsAuthModalOpen(false);
   }, []);
   const [pendingQualityTrack, setPendingQualityTrack] = useState<Track | null>(null);
-  const [activeTab, setActiveTabState] = useState<TabType>(() => {
-    try {
-      const saved = localStorage.getItem('aura_ai_last_active_tab');
-      if (saved === 'settings') return 'library';
-      if (saved && ['subscriptions', 'tv', 'search', 'library', 'downloads'].includes(saved)) {
-        return saved as TabType;
-      }
-      return 'subscriptions';
-    } catch {
-      return 'subscriptions';
-    }
-  });
+  // Always open Live TV ('tv') by default when launching the application
+  const [activeTab, setActiveTabState] = useState<TabType>('tv');
   const [tabDirection, setTabDirection] = useState<number>(1);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState<boolean>(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
@@ -122,7 +112,7 @@ export default function App() {
   // Save activeTab to localStorage & migrate legacy home/shorts/settings
   useEffect(() => {
     if (activeTab === 'home' || activeTab === 'shorts') {
-      setActiveTabState('subscriptions');
+      setActiveTabState('tv');
       return;
     }
     if (activeTab === 'settings') {
@@ -182,6 +172,22 @@ export default function App() {
     const saved = localStorage.getItem('aura_ai_theme');
     return saved ? saved === 'dark' : true;
   });
+
+  // Global Liquid Glass Design Toggle (persisted in localStorage, toggles html.no-liquid-glass)
+  const [liquidGlassEnabled, setLiquidGlassEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('aura_liquid_glass') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('aura_liquid_glass', String(liquidGlassEnabled));
+    } catch {}
+    document.documentElement.classList.toggle('no-liquid-glass', !liquidGlassEnabled);
+  }, [liquidGlassEnabled]);
 
   // Liquid Glass Accent Theme State - Default to Application Main Theme (Ai Music Red & Rose)
   const [accentThemeId, setAccentThemeId] = useState<string>(() => {
@@ -1300,9 +1306,7 @@ export default function App() {
             if (typeof data.playbackTime === 'number' && data.playbackTime > 0) {
               setPlaybackTime(data.playbackTime);
             }
-            if (data.activeTab) {
-              setActiveTabState(data.activeTab as TabType);
-            }
+            // Keep Live TV as the default launch screen instead of overriding activeTab from old sessions
             if (typeof data.volume === 'number') {
               setVolume(data.volume);
             }
@@ -1553,7 +1557,7 @@ export default function App() {
       });
     }
 
-    showToast(isHls ? `🔴 Live TV: "${trackWithCorrectThumbnail.title}"` : `▶ YouTube Direct: "${trackWithCorrectThumbnail.title}"`, 'success');
+    showToast(isHls ? `🔴 Live TV: "${trackWithCorrectThumbnail.title}"` : `▶ Playing: "${trackWithCorrectThumbnail.title}"`, 'success');
 
     // Dispatch storage event to keep other tabs/views updated in real time
     try {
@@ -1908,7 +1912,7 @@ export default function App() {
       </AnimatePresence>
 
       {/* Material Design 3 Expressive — Subtle Dynamic Tonal Top Wash */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0 select-none">
+      <div className="liquid-glass-orb fixed inset-0 pointer-events-none overflow-hidden z-0 select-none">
         <div
           className="absolute -top-32 left-1/2 -translate-x-1/2 w-[90vw] max-w-[1100px] h-[360px] rounded-full blur-[110px] opacity-40 dark:opacity-25"
           style={{
@@ -1937,8 +1941,8 @@ export default function App() {
       {/* Direct APK & WebAPK Installer Prompt */}
       <PWAInstallBanner showToast={showToast} />
 
-      {/* Main Header & Shifted Bottom Dock Navbar (Hidden when Full Video Player is open to prevent overlying) */}
-      {!isFullVideoPlayerOpen && (
+      {/* Hide Navbar when Full Video Player or Live TV channel playback is active */}
+      {!isFullVideoPlayerOpen && !(activeTab === 'tv' && Boolean(geotv.playback)) && (
         <Navbar
           activeTab={activeTab}
           setActiveTab={handleTabChange}
@@ -1976,8 +1980,24 @@ export default function App() {
         />
       )}
 
-      {/* Primary Main Content Area — Full Edge-to-Edge Material 3 Expressive Canvas */}
-      <main className="relative z-10 mx-auto pb-28 sm:pb-32 w-full flex flex-col items-center justify-start self-center overflow-x-hidden max-w-full min-h-screen px-0 pt-0">
+      {/* Primary Main Content Area — Scrollable under fixed top header navbar */}
+      <main className="relative z-10 mx-auto pb-28 sm:pb-32 w-full flex flex-col items-center justify-start self-center overflow-x-hidden max-w-full min-h-screen px-0 pt-16 sm:pt-18">
+        <PullToRefresh
+          disabled={isFullVideoPlayerOpen || activeTab !== 'subscriptions'}
+          onRefresh={async () => {
+            try {
+              window.dispatchEvent(new CustomEvent('aura:pull-refresh'));
+            } catch {}
+            if (activeTab === 'tv') {
+              await geotv.runRealtimeEpgSync(true);
+            } else if (activeTab === 'subscriptions') {
+              await new Promise((r) => setTimeout(r, 500));
+            } else {
+              await geotv.runRealtimeEpgSync(false);
+              showToast('Content refreshed', 'success');
+            }
+          }}
+        >
         <AnimatePresence mode="wait" initial={false} custom={tabDirection}>
           <motion.div
             key={activeTab}
@@ -2075,7 +2095,7 @@ export default function App() {
                 onClearAllDownloads={() => setDownloadedTracks([])}
                 onSyncYouTubeHistory={handleSyncYouTubeHistory}
                 isYouTubeSyncing={isYouTubeSyncing}
-                settingsContent={
+                musicSettingsContent={
                   <SettingsView
                     embedded={true}
                     darkMode={darkMode}
@@ -2115,8 +2135,12 @@ export default function App() {
                     onChangePlayerEngine={handleChangePlayerEngine}
                     isDataSaverMode={isDataSaverMode}
                     onToggleDataSaverMode={handleToggleDataSaverMode}
-                    geotv={geotv}
+                    liquidGlassEnabled={liquidGlassEnabled}
+                    setLiquidGlassEnabled={setLiquidGlassEnabled}
                   />
+                }
+                geoTvSettingsContent={
+                  <GeoTvSettingsSection geotv={geotv} onShowToast={showToast} />
                 }
               />
             )}
@@ -2134,6 +2158,7 @@ export default function App() {
             )}
           </motion.div>
         </AnimatePresence>
+        </PullToRefresh>
       </main>
 
       {/* Download Options Modal (Track or Full Playlist) */}
@@ -2354,42 +2379,7 @@ export default function App() {
         onShowToast={showToast}
       />
 
-      {/* Global Background Audio Player Engine (inactive when Full or Mini Video player handles playback) */}
-      <GlobalYouTubePlayer
-        currentTrack={null}
-        isPlaying={false}
-        volume={volume}
-        isMuted={true}
-        showVideo={false}
-        onTrackEnded={handleTrackEnded}
-        onProgress={handleProgress}
-        onDuration={handleDuration}
-        seekToSeconds={seekToSeconds}
-        playerEngine={playerEngine}
-        onChangePlayerEngine={handleChangePlayerEngine}
-        isDataSaverMode={isDataSaverMode}
-        onPlayTrack={handlePlayTrack}
-        onNextTrack={handleNextTrack}
-        onPrevTrack={handlePrevTrack}
-        onDownloadTrack={(track) => setDownloadTrack(track)}
-        onOpenAddToPlaylist={(track) => setAddToPlaylistTrack(track)}
-        isFavorite={favorites.some(f => f.id === currentTrack?.id)}
-        onToggleFavorite={handleToggleFavorite}
-        isSubscribed={subscriptions.some(s => s.name.toLowerCase() === (currentTrack?.artist || currentTrack?.channel || '').toLowerCase())}
-        onToggleSubscribe={handleToggleSubscribe}
-        onShowToast={showToast}
-        downloadedTracks={downloadedTracks}
-        allTracks={DEFAULT_TRACKS}
-        darkMode={darkMode}
-        isAutoplay={isAutoplayUpNext}
-        onToggleAutoplay={handleToggleAutoplayUpNext}
-        onTogglePlayPause={handleTogglePlay}
-        onSetPlaying={setIsPlaying}
-        videoQuality={videoQuality}
-        onChangeVideoQuality={handleSetVideoQuality}
-        onVolumeChange={handleVolumeChange}
-        onToggleMute={handleToggleMute}
-      />
+      {/* Native HTML5 Video Player handles all VOD & Live TV playback below */}
 
       {/* M3 Expressive Floating Extended FAB to Restore Mini Player */}
       {!isFullVideoPlayerOpen && isMiniPlayerDismissed && (currentTrack || lastPlayedVideo) && activeTab !== 'tv' && (
@@ -2428,10 +2418,10 @@ export default function App() {
         </button>
       )}
 
-      {/* Persistent Unified Full & Mini Video Player (Hidden mini player when on Live TV screen) */}
+      {/* Persistent Simple Video Player (Full & Mini Bar) */}
       {(currentTrack || lastPlayedVideo) && (isFullVideoPlayerOpen || (!isMiniPlayerDismissed && activeTab !== 'tv')) && (
-        <YouTubeStandardWebPlayer
-          key="yt-standard-web-player-persistent"
+        <SimpleVideoPlayer
+          key="simple-video-player-persistent"
           isOpen={isFullVideoPlayerOpen}
           isMiniPlayerVisible={!isMiniPlayerDismissed}
           track={currentTrack || lastPlayedVideo}
@@ -2440,11 +2430,9 @@ export default function App() {
           onClose={() => {
             queueMicrotask(() => {
               setIsFullVideoPlayerOpen(false);
-              setIsVideoMiniPlayerOpen(true);
-              setIsMiniPlayerDismissed(false);
-              if (!currentTrack && lastPlayedVideo) {
-                setCurrentTrack(lastPlayedVideo);
-              }
+              setIsVideoMiniPlayerOpen(false);
+              setIsMiniPlayerDismissed(true);
+              setIsPlaying(false);
             });
           }}
           onMinimizeToMiniPlayer={() => {
@@ -2466,6 +2454,7 @@ export default function App() {
           }}
           onDismissMiniPlayer={() => {
             queueMicrotask(() => {
+              setIsFullVideoPlayerOpen(false);
               setIsVideoMiniPlayerOpen(false);
               setIsMiniPlayerDismissed(true);
               setIsPlaying(false);
@@ -2482,23 +2471,14 @@ export default function App() {
           onNextTrack={() => handleNextTrack()}
           onPrevTrack={() => handlePrevTrack()}
           volume={volume}
-          onVolumeChange={handleVolumeChange}
           isMuted={isMuted}
           onToggleMute={handleToggleMute}
           onOpenAddToPlaylist={(track) => setAddToPlaylistTrack(track)}
           onDownload={(track) => setDownloadTrack(track)}
-          isFavorite={favorites.some(f => f.id === currentTrack?.id)}
+          isFavorite={favorites.some(f => f.id === (currentTrack || lastPlayedVideo)?.id)}
           onToggleFavorite={handleToggleFavorite}
-          isSubscribed={subscriptions.some(s => s.name.toLowerCase() === (currentTrack?.artist || currentTrack?.channel || '').toLowerCase())}
-          onToggleSubscribe={handleToggleSubscribe}
-          onShowToast={showToast}
           allTracks={DEFAULT_TRACKS}
-          darkMode={darkMode}
-          accentThemeId={accentThemeId}
-          user={user}
-          userName={user?.displayName || mobileAuthUser?.displayName || mobileAuthUser?.phoneNumber || 'Bikash Jana'}
-          isAutoplayUpNext={isAutoplayUpNext}
-          onToggleAutoplayUpNext={handleToggleAutoplayUpNext}
+          youtubeApiKey={youtubeApiKey}
         />
       )}
 

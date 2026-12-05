@@ -1,11 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  UserPlus,
   Search,
-  ChevronRight,
-  ChevronLeft,
   RefreshCw,
-  Zap,
   MoreVertical,
   Play,
   Heart,
@@ -16,7 +12,8 @@ import {
   CheckCircle2,
   X,
   Volume2,
-  ArrowUpDown
+  UserPlus,
+  ChevronRight
 } from 'lucide-react';
 import { Track, SubscribedChannel } from '../types';
 import { DEFAULT_TRACKS } from '../data/fallbackTracks';
@@ -62,21 +59,12 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   const [loading, setLoading] = useState<boolean>(false);
   const [feedSort, setFeedSort] = useState<'recent' | 'popular'>('recent');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [showInlineSearch, setShowInlineSearch] = useState<boolean>(false);
   const [internalSyncing, setInternalSyncing] = useState<boolean>(false);
-  const [activeMenuTrackId, setActiveMenuTrackId] = useState<string | null>(null);
+  const [sheetTrack, setSheetTrack] = useState<Track | null>(null);
 
   const channelCacheRef = useRef<Map<string, Track[]>>(new Map());
   const avatarScrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (activeMenuTrackId && !(e.target as Element)?.closest?.('.sub-kebab-menu-container')) {
-        setActiveMenuTrackId(null);
-      }
-    };
-    document.addEventListener('click', handleOutsideClick);
-    return () => document.removeEventListener('click', handleOutsideClick);
-  }, [activeMenuTrackId]);
 
   const fetchChannelStreams = async (
     channelName?: string | null,
@@ -177,14 +165,28 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
     }
   };
 
-  const scrollAvatarTray = (dir: 'left' | 'right') => {
-    if (avatarScrollRef.current) {
-      avatarScrollRef.current.scrollBy({
-        left: dir === 'left' ? -280 : 280,
-        behavior: 'smooth'
-      });
+  const handleRefreshFeed = async () => {
+    setInternalSyncing(true);
+    try {
+      if (onSyncYouTubeSubscriptions) {
+        await onSyncYouTubeSubscriptions();
+      }
+      await fetchChannelStreams(selectedChannelFilter, feedSort, false);
+      onShowToast('Feed updated', 'success');
+    } catch {
+      onShowToast('Feed refreshed', 'info');
+    } finally {
+      setTimeout(() => setInternalSyncing(false), 450);
     }
   };
+
+  useEffect(() => {
+    const onPullRefresh = () => {
+      void handleRefreshFeed();
+    };
+    window.addEventListener('aura:pull-refresh', onPullRefresh);
+    return () => window.removeEventListener('aura:pull-refresh', onPullRefresh);
+  }, [selectedChannelFilter, feedSort, subscriptions]);
 
   const filteredTracks = useMemo(() => {
     let result = channelTracks.length > 0 ? channelTracks : DEFAULT_TRACKS;
@@ -209,355 +211,283 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   }, [selectedChannelFilter, subscriptions]);
 
   return (
-    <div className="space-y-3 animate-fade-in pb-44 sm:pb-48 w-full px-0 select-none text-[var(--m3-on-surface)]">
-      {/* ========================================================================= */}
-      {/* SECTION 1: MATERIAL 3 EXPRESSIVE HEADER & SQUIRCLE CHANNEL SHELF          */}
-      {/* ========================================================================= */}
-      <section className="m3-edge-section border-t-0 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
-        <div className="flex items-end justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--m3-on-surface)] leading-tight">
-              Subscriptions
-            </h1>
-            <div className="flex items-center gap-2 text-xs font-medium text-[var(--m3-on-surface-variant)] tabular-nums">
-              <span>{subscriptions.length} channels</span>
-              <span aria-hidden="true">·</span>
-              <span>{filteredTracks.length} uploads ready</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={async () => {
-                setInternalSyncing(true);
-                try {
-                  if (onSyncYouTubeSubscriptions) {
-                    await onSyncYouTubeSubscriptions();
-                  }
-                  await fetchChannelStreams(selectedChannelFilter, feedSort, false);
-                  onShowToast('Refreshed channel feed', 'success');
-                } catch {
-                  onShowToast('Refreshed feed', 'info');
-                } finally {
-                  setTimeout(() => setInternalSyncing(false), 500);
-                }
-              }}
-              disabled={internalSyncing || isSyncingSubscriptions}
-              className="w-11 h-11 rounded-[16px] m3-sub-card m3-expressive-bounce flex items-center justify-center text-[var(--m3-on-surface)] disabled:opacity-50 cursor-pointer"
-              title="Refresh Feed"
+    <div className="w-full min-h-screen bg-white dark:bg-[#0F0F0F] text-[#0F0F0F] dark:text-[#F1F1F1] pb-36 select-none animate-fade-in">
+      {/* ===================================================================== */}
+      {/* 1. iPHONE YOUTUBE iOS CIRCULAR CHANNEL AVATAR STRIP + PINNED "ALL"    */}
+      {/* ===================================================================== */}
+      <section className="w-full border-b border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#0F0F0F]">
+        <div className="max-w-7xl mx-auto">
+          <div className="relative flex items-center">
+            {/* Scrollable Circular Avatars */}
+            <div
+              ref={avatarScrollRef}
+              className="flex-1 flex items-start gap-3.5 overflow-x-auto no-scrollbar scroll-smooth pl-3.5 sm:pl-6 pr-16 py-3"
             >
-              <RefreshCw
-                size={17}
-                className={
-                  internalSyncing || isSyncingSubscriptions
-                    ? 'animate-spin text-[var(--m3-primary)]'
-                    : ''
-                }
-              />
-            </button>
+              {subscriptions.map((ch, idx) => {
+                const channelKey = ch?.id || ch?.name || `ch-${idx}`;
+                const isSelected =
+                  Boolean(selectedChannelFilter) &&
+                  (ch?.name || '').toLowerCase() ===
+                    (selectedChannelFilter || '').toLowerCase();
+                const isDimmed = Boolean(selectedChannelFilter) && !isSelected;
 
-            <button
-              type="button"
-              onClick={onOpenSubscriptionsModal}
-              className="h-11 px-4.5 m3-tonal-btn text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <span>Manage</span>
-              <ChevronRight size={15} />
-            </button>
-          </div>
-        </div>
-
-        {/* Expressive Squircle Channel Rail */}
-        <div className="relative group/carousel">
-          <button
-            type="button"
-            onClick={() => scrollAvatarTray('left')}
-            className="hidden sm:flex absolute left-0 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-[var(--m3-surface-container-highest)] border border-[var(--m3-outline-variant)] text-[var(--m3-on-surface)] items-center justify-center opacity-0 group-hover/carousel:opacity-100 transition-opacity cursor-pointer m3-elevation-1"
-            title="Scroll left"
-          >
-            <ChevronLeft size={16} />
-          </button>
-
-          <div
-            ref={avatarScrollRef}
-            className="flex items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar scroll-smooth py-1"
-          >
-            {/* ALL Channels Squircle */}
-            <button
-              type="button"
-              onClick={() => handleSelectChannel(null)}
-              className="flex flex-col items-center gap-2 shrink-0 group cursor-pointer m3-expressive-bounce"
-              title="All subscribed channels"
-            >
-              <div
-                className={`w-14 h-14 sm:w-[60px] sm:h-[60px] rounded-[20px] flex flex-col items-center justify-center font-display font-extrabold transition-all border-2 ${
-                  !selectedChannelFilter
-                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border-[var(--accent-primary)] scale-[1.03]'
-                    : 'bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface)] border-transparent hover:border-[var(--m3-outline)]'
-                }`}
-              >
-                <span className="text-xs tracking-tight leading-none">All</span>
-                <span className="text-[10px] font-mono opacity-75 mt-0.5 tabular-nums">
-                  {subscriptions.length}
-                </span>
-              </div>
-              <span
-                className={`text-[11px] font-semibold truncate max-w-[68px] text-center ${
-                  !selectedChannelFilter
-                    ? 'text-[var(--m3-primary)] font-bold'
-                    : 'text-[var(--m3-on-surface-variant)]'
-                }`}
-              >
-                All
-              </span>
-            </button>
-
-            {subscriptions.map((ch, idx) => {
-              const channelKey = ch?.id || ch?.name || `ch-${idx}`;
-              const isSelected =
-                selectedChannelFilter &&
-                (ch?.name || '').toLowerCase() === selectedChannelFilter.toLowerCase();
-
-              return (
-                <button
-                  type="button"
-                  key={`sub-channel-avatar-${channelKey}-${idx}`}
-                  onClick={() => handleSelectChannel(ch.name)}
-                  className="flex flex-col items-center gap-2 shrink-0 group cursor-pointer m3-expressive-bounce"
-                  title={isSelected ? 'Show all channels' : `Filter by ${ch.name}`}
-                >
-                  <div
-                    className={`w-14 h-14 sm:w-[60px] sm:h-[60px] rounded-[20px] p-0.5 transition-all border-2 ${
-                      isSelected
-                        ? 'border-[var(--accent-primary)] bg-[var(--m3-primary-container)] scale-[1.03]'
-                        : 'border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-lowest)] group-hover:border-[var(--m3-outline)]'
+                return (
+                  <button
+                    key={`yt-ios-avatar-${channelKey}-${idx}`}
+                    type="button"
+                    onClick={() => handleSelectChannel(ch.name)}
+                    className={`w-[60px] shrink-0 flex flex-col items-center gap-1.5 cursor-pointer transition-opacity ${
+                      isDimmed ? 'opacity-45 hover:opacity-80' : 'opacity-100'
                     }`}
+                    title={isSelected ? 'Show all channels' : ch.name}
                   >
-                    <img
-                      src={
-                        ch.avatar && !ch.avatar.includes('unsplash')
-                          ? ch.avatar
-                          : getChannelAvatar(ch.name)
-                      }
-                      alt={ch.name}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover rounded-[16px] bg-[var(--m3-surface-container-highest)]"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = getFallbackChannelAvatar(ch.name);
-                      }}
-                    />
-                  </div>
+                    <div className="relative">
+                      <img
+                        src={
+                          ch.avatar && !ch.avatar.includes('unsplash')
+                            ? ch.avatar
+                            : getChannelAvatar(ch.name)
+                        }
+                        alt={ch.name}
+                        referrerPolicy="no-referrer"
+                        className={`w-[54px] h-[54px] rounded-full object-cover bg-[#F2F2F2] dark:bg-[#272727] transition-transform active:scale-95 ${
+                          isSelected
+                            ? 'ring-2 ring-[#0F0F0F] dark:ring-white ring-offset-2 ring-offset-white dark:ring-offset-[#0F0F0F]'
+                            : ''
+                        }`}
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src =
+                            getFallbackChannelAvatar(ch.name);
+                        }}
+                      />
+                      {/* YouTube iOS Blue New-Upload Indicator Dot on Active Selection */}
+                      {isSelected && (
+                        <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#065FD4] dark:bg-[#3EA6FF] ring-2 ring-white dark:ring-[#0F0F0F]" />
+                      )}
+                    </div>
 
-                  <span
-                    className={`text-[11px] font-medium truncate max-w-[70px] text-center ${
-                      isSelected
-                        ? 'text-[var(--m3-primary)] font-bold'
-                        : 'text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-on-surface)]'
-                    }`}
-                  >
-                    {ch.name}
-                  </span>
-                </button>
-              );
-            })}
+                    <span
+                      className={`text-[11px] leading-tight truncate w-full text-center ${
+                        isSelected
+                          ? 'font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]'
+                          : 'font-normal text-[#606060] dark:text-[#AAAAAA]'
+                      }`}
+                    >
+                      {ch.name}
+                    </span>
+                  </button>
+                );
+              })}
 
-            {/* Add Channels Squircle */}
-            <button
-              type="button"
-              onClick={onOpenSubscriptionsModal}
-              className="flex flex-col items-center gap-2 shrink-0 group cursor-pointer m3-expressive-bounce"
-              title="Discover channels"
-            >
-              <div className="w-14 h-14 sm:w-[60px] sm:h-[60px] rounded-[20px] border-2 border-dashed border-[var(--m3-outline)] bg-[var(--m3-surface-container)] hover:bg-[var(--m3-primary-container)]/50 text-[var(--m3-primary)] flex items-center justify-center transition-colors">
-                <UserPlus size={20} />
-              </div>
-              <span className="text-[11px] font-bold text-[var(--m3-primary)] truncate max-w-[68px] text-center">
-                Add
-              </span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => scrollAvatarTray('right')}
-            className="hidden sm:flex absolute right-0 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-[var(--m3-surface-container-highest)] border border-[var(--m3-outline-variant)] text-[var(--m3-on-surface)] items-center justify-center opacity-0 group-hover/carousel:opacity-100 transition-opacity cursor-pointer m3-elevation-1"
-            title="Scroll right"
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
-
-        {/* Selected Channel Focus Strip */}
-        {selectedChannelFilter && (
-          <div className="p-3.5 rounded-[22px] bg-[var(--m3-primary-container)]/55 border border-[var(--accent-primary)]/30 flex items-center justify-between gap-3 animate-fade-in">
-            <div className="flex items-center gap-3 min-w-0">
-              <img
-                src={activeSubscribedChannel?.avatar || getChannelAvatar(selectedChannelFilter)}
-                alt={selectedChannelFilter}
-                referrerPolicy="no-referrer"
-                className="w-11 h-11 rounded-[16px] object-cover border border-[var(--accent-primary)]/40 shrink-0"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = getFallbackChannelAvatar(
-                    selectedChannelFilter
-                  );
-                }}
-              />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-display text-sm font-bold text-[var(--m3-on-surface)] truncate">
-                    {selectedChannelFilter}
-                  </span>
-                  <CheckCircle2 size={14} className="text-[var(--m3-primary)] shrink-0" />
-                </div>
-                <div className="flex items-center gap-1.5 text-xs text-[var(--m3-on-surface-variant)] tabular-nums">
-                  <span>{activeSubscribedChannel?.subscribers || 'Subscribed'}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {filteredTracks.length} video{filteredTracks.length !== 1 ? 's' : ''}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {onOpenChannelDetails && (
-                <button
-                  type="button"
-                  onClick={() => onOpenChannelDetails(selectedChannelFilter)}
-                  className="h-10 px-3.5 text-xs font-bold m3-sub-card text-[var(--m3-on-surface)] rounded-full cursor-pointer whitespace-nowrap"
-                >
-                  Channel
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => handleSelectChannel(null)}
-                className="h-10 px-3.5 text-xs m3-filled-btn flex items-center gap-1 cursor-pointer"
-                title="Clear filter"
-              >
-                <X size={14} />
-                <span>Clear</span>
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* ========================================================================= */}
-      {/* SECTION 2: M3 EXPRESSIVE SEARCH & CONNECTED SEGMENTED FILTER TOOLBAR      */}
-      {/* ========================================================================= */}
-      <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          {/* M3 Pill Search Field */}
-          <div className="relative flex-1 min-w-0">
-            <Search
-              size={16}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)] pointer-events-none"
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter subscribed uploads"
-              className="w-full h-11 pl-11 pr-10 rounded-full bg-[var(--m3-surface-container-high)] border border-transparent focus:border-[var(--accent-primary)] focus:bg-[var(--m3-surface-container-lowest)] dark:focus:bg-[var(--m3-surface-container)] focus:outline-none text-sm font-medium text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-variant)] transition-colors"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-highest)] cursor-pointer"
-                title="Clear filter"
-              >
-                <X size={15} />
-              </button>
-            )}
-          </div>
-
-          {/* Connected Segmented Controls */}
-          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-            <div className="m3-segmented-group">
-              <button
-                type="button"
-                onClick={() => handleSelectChannel(null)}
-                className={`h-9 px-4 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  !selectedChannelFilter
-                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
-                    : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'
-                }`}
-              >
-                All
-              </button>
+              {/* Add Channel Circle */}
               <button
                 type="button"
                 onClick={onOpenSubscriptionsModal}
-                className={`h-9 px-3.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                  selectedChannelFilter
-                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
-                    : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'
-                }`}
+                className="w-[60px] shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group"
+                title="Discover channels"
               >
-                <Tv size={13} />
-                <span className="truncate max-w-[120px]">
-                  {selectedChannelFilter || 'Channels'}
+                <div className="w-[54px] h-[54px] rounded-full bg-[#F2F2F2] dark:bg-[#272727] flex items-center justify-center text-[#0F0F0F] dark:text-[#F1F1F1] group-active:scale-95 transition-transform">
+                  <UserPlus size={20} strokeWidth={1.9} />
+                </div>
+                <span className="text-[11px] leading-tight text-[#606060] dark:text-[#AAAAAA] truncate w-full text-center">
+                  Add
                 </span>
               </button>
             </div>
+
+            {/* Pinned Right-Edge YouTube iOS Blue "All" Button */}
+            <div className="absolute right-0 top-0 bottom-0 flex items-center pl-6 pr-3.5 sm:pr-6 bg-gradient-to-l from-white via-white/95 to-transparent dark:from-[#0F0F0F] dark:via-[#0F0F0F]/95 dark:to-transparent">
+              <button
+                type="button"
+                onClick={onOpenSubscriptionsModal}
+                className="min-h-[44px] px-1.5 text-[14px] font-semibold text-[#065FD4] dark:text-[#3EA6FF] hover:opacity-80 cursor-pointer whitespace-nowrap"
+              >
+                All
+              </button>
+            </div>
+          </div>
+
+          {/* ================================================================= */}
+          {/* 2. YOUTUBE iOS RECTANGULAR FILTER CHIPS STRIP                     */}
+          {/* ================================================================= */}
+          <div className="px-3.5 sm:px-6 pb-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedChannelFilter(null);
+                setFeedSort('recent');
+                fetchChannelStreams(null, 'recent');
+              }}
+              className={`h-8 px-3 rounded-[8px] text-[13px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                !selectedChannelFilter && feedSort === 'recent'
+                  ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                  : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-black/[0.1] dark:hover:bg-white/[0.16]'
+              }`}
+            >
+              All
+            </button>
 
             <button
               type="button"
               onClick={() => {
-                const nextSort = feedSort === 'recent' ? 'popular' : 'recent';
-                setFeedSort(nextSort);
-                fetchChannelStreams(selectedChannelFilter, nextSort);
-                onShowToast(
-                  `Sorted by ${nextSort === 'recent' ? 'Latest' : 'Popular'}`,
-                  'info'
-                );
+                setFeedSort('recent');
+                fetchChannelStreams(selectedChannelFilter, 'recent');
               }}
-              className="h-11 px-4 rounded-full m3-sub-card text-xs font-bold text-[var(--m3-on-surface)] flex items-center gap-1.5 cursor-pointer m3-expressive-bounce whitespace-nowrap shrink-0"
-              title="Toggle sort order"
+              className={`h-8 px-3 rounded-[8px] text-[13px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                selectedChannelFilter && feedSort === 'recent'
+                  ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                  : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-black/[0.1] dark:hover:bg-white/[0.16]'
+              }`}
             >
-              <ArrowUpDown size={14} className="text-[var(--m3-primary)]" />
-              <span>{feedSort === 'recent' ? 'Latest' : 'Popular'}</span>
+              Latest
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setFeedSort('popular');
+                fetchChannelStreams(selectedChannelFilter, 'popular');
+                onShowToast('Showing popular uploads', 'info');
+              }}
+              className={`h-8 px-3 rounded-[8px] text-[13px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                feedSort === 'popular'
+                  ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                  : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-black/[0.1] dark:hover:bg-white/[0.16]'
+              }`}
+            >
+              Popular
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowInlineSearch((s) => !s)}
+              className={`h-8 px-3 rounded-[8px] text-[13px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                showInlineSearch || searchQuery
+                  ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                  : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-black/[0.1] dark:hover:bg-white/[0.16]'
+              }`}
+            >
+              <Search size={13} />
+              <span>Filter</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRefreshFeed}
+              disabled={internalSyncing || isSyncingSubscriptions}
+              className="h-8 px-3 rounded-[8px] text-[13px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors bg-black/[0.06] dark:bg-white/[0.1] text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-black/[0.1] dark:hover:bg-white/[0.16] disabled:opacity-55"
+              title="Refresh subscriptions feed"
+            >
+              <RefreshCw
+                size={13}
+                className={
+                  internalSyncing || isSyncingSubscriptions ? 'animate-spin' : ''
+                }
+              />
+              <span>Refresh</span>
             </button>
           </div>
+
+          {/* Collapsible iOS Inline Search Field */}
+          {showInlineSearch && (
+            <div className="px-3.5 sm:px-6 pb-3 animate-fade-in">
+              <div className="relative max-w-md">
+                <Search
+                  size={15}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#606060] dark:text-[#AAAAAA] pointer-events-none"
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search subscribed videos..."
+                  className="w-full h-9 pl-9 pr-9 rounded-full bg-[#F2F2F2] dark:bg-[#272727] text-[13px] text-[#0F0F0F] dark:text-[#F1F1F1] placeholder:text-[#606060] dark:placeholder:text-[#AAAAAA] focus:outline-none focus:ring-1 focus:ring-[#065FD4] dark:focus:ring-[#3EA6FF]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-[#606060] dark:text-[#AAAAAA] cursor-pointer"
+                    aria-label="Clear search"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Selected Channel Inline Strip (YouTube iOS style) */}
+          {selectedChannelFilter && (
+            <div className="px-3.5 sm:px-6 pb-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src={
+                    activeSubscribedChannel?.avatar ||
+                    getChannelAvatar(selectedChannelFilter)
+                  }
+                  alt={selectedChannelFilter}
+                  referrerPolicy="no-referrer"
+                  className="w-7 h-7 rounded-full object-cover shrink-0"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src =
+                      getFallbackChannelAvatar(selectedChannelFilter);
+                  }}
+                />
+                <span className="text-[13px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] truncate">
+                  {selectedChannelFilter}
+                </span>
+                <span className="text-[12px] text-[#606060] dark:text-[#AAAAAA] tabular-nums shrink-0">
+                  · {filteredTracks.length}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-3 shrink-0">
+                {onOpenChannelDetails && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenChannelDetails(selectedChannelFilter)}
+                    className="text-[13px] font-semibold text-[#065FD4] dark:text-[#3EA6FF] inline-flex items-center gap-0.5 cursor-pointer hover:opacity-80"
+                  >
+                    <span>View channel</span>
+                    <ChevronRight size={14} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleSelectChannel(null)}
+                  className="w-7 h-7 rounded-full bg-black/[0.06] dark:bg-white/[0.1] flex items-center justify-center text-[#0F0F0F] dark:text-[#F1F1F1] cursor-pointer"
+                  aria-label="Clear channel filter"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* ========================================================================= */}
-      {/* SECTION 3: MATERIAL 3 EXPRESSIVE VIDEO FEED GRID                          */}
-      {/* ========================================================================= */}
-      <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
-        <div className="flex items-baseline justify-between gap-2 pb-3 border-b border-[var(--m3-outline-variant)]">
-          <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--m3-on-surface)] tracking-tight truncate">
-            {selectedChannelFilter ? `${selectedChannelFilter} Uploads` : 'Latest Uploads'}
-          </h2>
-          <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)] tabular-nums shrink-0">
-            {filteredTracks.length} videos
-          </span>
-        </div>
-
+      {/* ===================================================================== */}
+      {/* 3. iPHONE YOUTUBE iOS FEED (Full-Bleed Mobile -> Responsive Grid)     */}
+      {/* ===================================================================== */}
+      <section className="max-w-7xl mx-auto sm:px-6 lg:px-8 pt-0 sm:pt-5">
         {loading && channelTracks.length === 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 sm:gap-x-4 gap-y-6">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-              <div
-                key={`sub-skel-${i}`}
-                className="m3-sub-card p-3 rounded-[24px] space-y-3 animate-pulse"
-              >
-                <div className="w-full aspect-video bg-[var(--m3-surface-container-highest)] rounded-[16px]" />
-                <div className="flex gap-3">
-                  <div className="w-9 h-9 rounded-[12px] bg-[var(--m3-surface-container-highest)] shrink-0" />
+              <div key={`yt-skel-${i}`} className="animate-pulse space-y-3">
+                <div className="w-full aspect-video bg-[#E5E5E5] dark:bg-[#272727] sm:rounded-[12px]" />
+                <div className="px-3 sm:px-0 flex gap-3">
+                  <div className="w-9 h-9 rounded-full bg-[#E5E5E5] dark:bg-[#272727] shrink-0" />
                   <div className="flex-1 space-y-2">
-                    <div className="h-4 bg-[var(--m3-surface-container-highest)] rounded w-5/6" />
-                    <div className="h-3 bg-[var(--m3-surface-container-highest)] rounded w-1/2" />
+                    <div className="h-4 bg-[#E5E5E5] dark:bg-[#272727] rounded w-11/12" />
+                    <div className="h-3 bg-[#E5E5E5] dark:bg-[#272727] rounded w-2/3" />
                   </div>
                 </div>
               </div>
             ))}
           </div>
         ) : filteredTracks.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 sm:gap-x-4 gap-y-6 sm:gap-y-7">
             {filteredTracks.map((track, tIdx) => {
               const videoId = extractYouTubeId(track.id);
               const thumb = videoId
@@ -566,28 +496,23 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               const title = decodeHtmlEntities(track.title);
               const channel = decodeHtmlEntities(track.channel);
               const isPlaying = currentTrackId === track.id;
-              const isMenuOpen = activeMenuTrackId === track.id;
 
               return (
                 <article
-                  key={`sub-grid-card-${track.id || tIdx}-${tIdx}`}
-                  className={`m3-sub-card p-2.5 sm:p-3 rounded-[24px] group flex flex-col space-y-3 select-none ${
-                    isPlaying
-                      ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/30'
-                      : ''
-                  }`}
+                  key={`yt-ios-video-${track.id || tIdx}-${tIdx}`}
+                  className="group flex flex-col"
                 >
-                  {/* 16:9 Media Frame */}
+                  {/* Full-Bleed Mobile / Rounded-12 Desktop 16:9 Thumbnail */}
                   <div
                     onClick={() => onPlay(track)}
-                    className="relative w-full aspect-video rounded-[16px] overflow-hidden bg-[var(--m3-surface-container-highest)] cursor-pointer border border-[var(--m3-outline-variant)]"
+                    className="relative w-full aspect-video sm:rounded-[12px] overflow-hidden bg-[#181818] cursor-pointer"
                   >
                     {thumb ? (
                       <img
                         src={thumb}
                         alt={title}
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                        className="w-full h-full object-cover sm:group-hover:scale-[1.02] transition-transform duration-200"
                         loading="lazy"
                         onError={(e) => {
                           if (videoId) {
@@ -596,50 +521,47 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         }}
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)]">
+                      <div className="w-full h-full flex items-center justify-center bg-[#202020] text-[#AAAAAA]">
                         <Tv size={28} />
                       </div>
                     )}
 
-                    {/* Measured Scrim & Expressive Play Control */}
-                    <div
-                      className={`absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent flex items-center justify-center transition-opacity duration-150 ${
-                        isPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                      }`}
-                    >
-                      <div
-                        className="w-12 h-12 rounded-[18px] text-white flex items-center justify-center shadow-lg transform group-hover:scale-105 transition-transform"
-                        style={{ backgroundColor: 'var(--accent-primary)' }}
-                      >
-                        {isPlaying ? (
+                    {/* Playing indicator overlay */}
+                    {isPlaying && (
+                      <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+                        <div className="w-11 h-11 rounded-full bg-black/75 backdrop-blur-md text-white flex items-center justify-center">
                           <Volume2 size={18} />
-                        ) : (
-                          <Play size={18} className="fill-white ml-0.5" />
-                        )}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
-                    {/* Duration */}
-                    <div className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/85 text-white text-[11px] font-mono font-medium rounded-lg tabular-nums">
+                    {/* YouTube iOS Crisp Bottom-Right Timestamp */}
+                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/80 text-white text-[12px] font-medium rounded-[4px] leading-none tabular-nums">
                       {track.duration || '3:45'}
-                    </div>
+                    </span>
 
-                    {/* Data Saver Indicator */}
-                    <div className="absolute bottom-2 left-2 px-1.5 py-0.5 bg-black/80 text-emerald-300 text-[10px] font-semibold rounded-lg flex items-center gap-0.5">
-                      <Zap size={10} className="fill-current" />
-                      <span>144p</span>
-                    </div>
+                    {/* Thin Red Active Progress Hairline on Playing Video */}
+                    {isPlaying && (
+                      <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/30">
+                        <div className="h-full w-1/3 bg-[#FF0000]" />
+                      </div>
+                    )}
                   </div>
 
-                  {/* Video Info Row */}
-                  <div className="flex items-start gap-2.5 px-0.5">
-                    <div
+                  {/* Classic YouTube iOS 3-Part Video Row */}
+                  <div className="px-3 sm:px-0 pt-3 flex items-start gap-3">
+                    <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleSelectChannel(channel);
+                        if (onOpenChannelDetails) {
+                          onOpenChannelDetails(channel);
+                        } else {
+                          handleSelectChannel(channel);
+                        }
                       }}
-                      className="w-9 h-9 rounded-[13px] shrink-0 overflow-hidden cursor-pointer border border-[var(--m3-outline-variant)] hover:border-[var(--accent-primary)] transition-colors"
-                      title={`Filter by ${channel}`}
+                      className="w-9 h-9 rounded-full overflow-hidden shrink-0 cursor-pointer bg-[#F2F2F2] dark:bg-[#272727] mt-0.5"
+                      title={channel}
                     >
                       <img
                         src={getChannelAvatar(channel)}
@@ -647,180 +569,72 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"
                         onError={(e) => {
-                          (e.target as HTMLImageElement).src = getFallbackChannelAvatar(channel);
+                          (e.target as HTMLImageElement).src =
+                            getFallbackChannelAvatar(channel);
                         }}
                       />
-                    </div>
+                    </button>
 
-                    <div onClick={() => onPlay(track)} className="flex-1 min-w-0 cursor-pointer">
-                      <h3
-                        className={`text-sm font-semibold line-clamp-2 leading-snug transition-colors ${
-                          isPlaying
-                            ? 'text-[var(--m3-primary)] font-bold'
-                            : 'text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)]'
-                        }`}
-                      >
+                    <div
+                      onClick={() => onPlay(track)}
+                      className="flex-1 min-w-0 cursor-pointer"
+                    >
+                      <h3 className="text-[15px] font-medium text-[#0F0F0F] dark:text-[#F1F1F1] leading-[1.3] line-clamp-2">
                         {title}
                       </h3>
-
-                      <div className="mt-1 space-y-0.5 text-xs text-[var(--m3-on-surface-variant)]">
-                        <div
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (onOpenChannelDetails) {
-                              onOpenChannelDetails(channel);
-                            } else {
-                              handleSelectChannel(channel);
-                            }
-                          }}
-                          className="hover:text-[var(--m3-on-surface)] flex items-center gap-1 cursor-pointer truncate"
-                        >
-                          <span className="truncate font-medium">{channel}</span>
-                          <CheckCircle2 size={12} className="opacity-70 shrink-0" />
-                        </div>
-
-                        <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
-                          <span>{track.views || '850K views'}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{track.publishedTime || '3 days ago'}</span>
-                        </div>
-                      </div>
+                      <p className="mt-1 text-[12px] text-[#606060] dark:text-[#AAAAAA] leading-snug line-clamp-2 tabular-nums">
+                        <span>{channel}</span>
+                        <span aria-hidden="true"> · </span>
+                        <span>{track.views || '850K views'}</span>
+                        <span aria-hidden="true"> · </span>
+                        <span>{track.publishedTime || '3 days ago'}</span>
+                      </p>
                     </div>
 
-                    {/* 3-Dots Expressive Menu */}
-                    <div className="relative shrink-0 sub-kebab-menu-container">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveMenuTrackId(isMenuOpen ? null : track.id);
-                        }}
-                        className="w-9 h-9 flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container-high)] rounded-full transition-colors cursor-pointer"
-                        title="More options"
-                      >
-                        <MoreVertical size={16} />
-                      </button>
-
-                      {isMenuOpen && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="absolute right-0 top-full mt-1 w-52 bg-[var(--m3-surface-container-highest)] rounded-[22px] m3-elevation-3 border border-[var(--m3-outline-variant)] py-1.5 z-40 animate-scale-in"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onPlay(track);
-                              setActiveMenuTrackId(null);
-                            }}
-                            className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] flex items-center gap-2.5 cursor-pointer"
-                          >
-                            <Play size={15} className="text-[var(--m3-primary)]" />
-                            <span>Play video</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleSelectChannel(channel);
-                              setActiveMenuTrackId(null);
-                            }}
-                            className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] flex items-center gap-2.5 cursor-pointer"
-                          >
-                            <Tv size={15} className="text-[var(--m3-primary)]" />
-                            <span>Filter this channel</span>
-                          </button>
-
-                          {onOpenAddToPlaylist && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onOpenAddToPlaylist(track);
-                                setActiveMenuTrackId(null);
-                              }}
-                              className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] flex items-center gap-2.5 cursor-pointer"
-                            >
-                              <ListPlus size={15} className="text-[var(--m3-on-surface-variant)]" />
-                              <span>Save to playlist</span>
-                            </button>
-                          )}
-
-                          {onOpenMetadata && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onOpenMetadata(track);
-                                setActiveMenuTrackId(null);
-                              }}
-                              className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] flex items-center gap-2.5 cursor-pointer"
-                            >
-                              <Info size={15} className="text-[var(--m3-on-surface-variant)]" />
-                              <span>Video details</span>
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onDownload(track);
-                              setActiveMenuTrackId(null);
-                            }}
-                            className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] flex items-center gap-2.5 cursor-pointer"
-                          >
-                            <Download size={15} className="text-emerald-600 dark:text-emerald-400" />
-                            <span>Download offline</span>
-                          </button>
-
-                          <div className="h-px bg-[var(--m3-outline-variant)] my-1" />
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onToggleFavorite(track);
-                              setActiveMenuTrackId(null);
-                              onShowToast('Updated Liked videos', 'success');
-                            }}
-                            className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] flex items-center gap-2.5 cursor-pointer"
-                          >
-                            <Heart size={15} className="text-[var(--m3-primary)]" />
-                            <span>Like video</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSheetTrack(track);
+                      }}
+                      className="w-8 h-8 -mr-1.5 rounded-full flex items-center justify-center text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] shrink-0 cursor-pointer"
+                      aria-label="More options"
+                      title="More options"
+                    >
+                      <MoreVertical size={18} />
+                    </button>
                   </div>
                 </article>
               );
             })}
           </div>
         ) : (
-          <div className="m3-sub-card py-14 text-center space-y-3 rounded-[28px] border-dashed border-[var(--m3-outline)] p-6 max-w-lg mx-auto">
-            <div className="w-14 h-14 rounded-[20px] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center mx-auto">
-              <Tv size={26} />
-            </div>
-            <h3 className="font-display text-lg font-bold text-[var(--m3-on-surface)]">
+          <div className="mx-4 sm:mx-0 my-12 py-12 px-6 text-center space-y-3 rounded-[16px] bg-[#F8F8F8] dark:bg-[#181818] max-w-md sm:mx-auto">
+            <Tv size={28} className="mx-auto text-[#606060] dark:text-[#AAAAAA]" />
+            <h3 className="text-[16px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
               {selectedChannelFilter
-                ? `No uploads found for ${selectedChannelFilter}`
-                : 'No subscription uploads yet'}
+                ? `No uploads from ${selectedChannelFilter}`
+                : 'No videos found'}
             </h3>
-            <p className="text-xs text-[var(--m3-on-surface-variant)] max-w-sm mx-auto">
+            <p className="text-[13px] text-[#606060] dark:text-[#AAAAAA]">
               {selectedChannelFilter
-                ? 'This channel has no matching uploads for your active filter.'
-                : 'Discover and subscribe to channels to see their newest videos here.'}
+                ? 'Try clearing your filter or switching to another subscribed channel.'
+                : 'Subscribe to channels to see their latest uploads here.'}
             </p>
-            <div className="flex items-center justify-center gap-2 pt-2">
+            <div className="flex items-center justify-center gap-2.5 pt-2">
               {selectedChannelFilter && (
                 <button
                   type="button"
                   onClick={() => handleSelectChannel(null)}
-                  className="h-11 px-5 m3-filled-btn text-xs cursor-pointer"
+                  className="min-h-[40px] px-4 rounded-full bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F] text-[13px] font-semibold cursor-pointer"
                 >
-                  Show all channels
+                  Show all
                 </button>
               )}
               <button
                 type="button"
                 onClick={onOpenSubscriptionsModal}
-                className="h-11 px-5 m3-tonal-btn text-xs cursor-pointer"
+                className="min-h-[40px] px-4 rounded-full bg-black/[0.06] dark:bg-white/[0.1] text-[#0F0F0F] dark:text-[#F1F1F1] text-[13px] font-semibold cursor-pointer"
               >
                 Manage channels
               </button>
@@ -828,6 +642,127 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
           </div>
         )}
       </section>
+
+      {/* ===================================================================== */}
+      {/* 4. iPHONE YOUTUBE iOS BOTTOM ACTION SHEET (3-Dot Menu)                */}
+      {/* ===================================================================== */}
+      {sheetTrack && (
+        <div
+          onClick={() => setSheetTrack(null)}
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm bg-white dark:bg-[#212121] text-[#0F0F0F] dark:text-[#F1F1F1] rounded-t-[20px] sm:rounded-[18px] shadow-2xl overflow-hidden pb-[env(safe-area-inset-bottom,12px)]"
+          >
+            {/* iOS Grab Handle */}
+            <div className="flex justify-center pt-2.5 pb-1.5 sm:hidden">
+              <span className="w-9 h-1 rounded-full bg-black/20 dark:bg-white/25" />
+            </div>
+
+            {/* Compact Track Header */}
+            <div className="px-4 py-2.5 border-b border-black/[0.07] dark:border-white/[0.08] flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold truncate">
+                  {decodeHtmlEntities(sheetTrack.title)}
+                </p>
+                <p className="text-[12px] text-[#606060] dark:text-[#AAAAAA] truncate">
+                  {decodeHtmlEntities(sheetTrack.channel)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSheetTrack(null)}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[#606060] dark:text-[#AAAAAA] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] shrink-0 cursor-pointer"
+                aria-label="Close menu"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Action Rows */}
+            <div className="py-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onPlay(sheetTrack);
+                  setSheetTrack(null);
+                }}
+                className="w-full min-h-[48px] px-4 flex items-center gap-4 text-[15px] font-normal hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer text-left"
+              >
+                <Play size={20} strokeWidth={1.8} />
+                <span>Play video</span>
+              </button>
+
+              {onOpenAddToPlaylist && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenAddToPlaylist(sheetTrack);
+                    setSheetTrack(null);
+                  }}
+                  className="w-full min-h-[48px] px-4 flex items-center gap-4 text-[15px] font-normal hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer text-left"
+                >
+                  <ListPlus size={20} strokeWidth={1.8} />
+                  <span>Save to playlist</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  onDownload(sheetTrack);
+                  setSheetTrack(null);
+                }}
+                className="w-full min-h-[48px] px-4 flex items-center gap-4 text-[15px] font-normal hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer text-left"
+              >
+                <Download size={20} strokeWidth={1.8} />
+                <span>Download video</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleFavorite(sheetTrack);
+                  setSheetTrack(null);
+                  onShowToast('Updated Liked videos', 'success');
+                }}
+                className="w-full min-h-[48px] px-4 flex items-center gap-4 text-[15px] font-normal hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer text-left"
+              >
+                <Heart size={20} strokeWidth={1.8} />
+                <span>Like video</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const ch = decodeHtmlEntities(sheetTrack.channel);
+                  handleSelectChannel(ch);
+                  setSheetTrack(null);
+                }}
+                className="w-full min-h-[48px] px-4 flex items-center gap-4 text-[15px] font-normal hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer text-left"
+              >
+                <CheckCircle2 size={20} strokeWidth={1.8} />
+                <span>Filter by this channel</span>
+              </button>
+
+              {onOpenMetadata && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenMetadata(sheetTrack);
+                    setSheetTrack(null);
+                  }}
+                  className="w-full min-h-[48px] px-4 flex items-center gap-4 text-[15px] font-normal hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer text-left"
+                >
+                  <Info size={20} strokeWidth={1.8} />
+                  <span>Video details</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -26,6 +26,7 @@ interface StreamEngineCanvasProps {
   customStreamUrl?: string;
   compact?: boolean;
   videoFit?: VideoFitMode;
+  transparentBackdrop?: boolean;
   unmuteSignal?: number;
   seekRequest?: { id: number; deltaSeconds: number } | null;
   onFallbackNotice?: (msg: string | null) => void;
@@ -219,6 +220,7 @@ export const StreamEngineCanvas: React.FC<StreamEngineCanvasProps> = ({
   customStreamUrl,
   compact = false,
   videoFit = 'contain',
+  transparentBackdrop = false,
   unmuteSignal = 0,
   seekRequest = null,
   onFallbackNotice,
@@ -1295,15 +1297,17 @@ export const StreamEngineCanvas: React.FC<StreamEngineCanvasProps> = ({
         ? 'object-fill'
         : 'object-contain';
 
+  const backdropBgClass = transparentBackdrop ? 'bg-transparent' : 'bg-black';
+
   return (
-    <div className="relative w-full h-full bg-black overflow-hidden select-none">
+    <div className={`relative w-full h-full ${backdropBgClass} overflow-hidden select-none`}>
       {/* Real-Time Live HLS Video + Sound Element (controlled imperatively for autoplay reliability) */}
       <video
         ref={videoRef}
         autoPlay
         playsInline
         preload="auto"
-        className={`w-full h-full ${objectFitClass} bg-black ${
+        className={`w-full h-full ${objectFitClass} ${backdropBgClass} ${
           !isExplicitZeroData && !showAudioSaverCover ? 'block' : 'hidden'
         }`}
       />

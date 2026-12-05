@@ -13,6 +13,7 @@ import {
 import { Track } from '../types';
 import { extractYouTubeId, decodeHtmlEntities, getYouTubeThumbnail } from '../utils/youtube';
 import { isLaxmiPujaActive } from '../utils/festivalUtils';
+import { VideoJsPlayer } from './VideoJsPlayer';
 
 export interface VideoMiniPlayerProps {
   currentTrack: Track | null;
@@ -37,7 +38,6 @@ export const VideoMiniPlayer: React.FC<VideoMiniPlayerProps> = ({
 }) => {
   const isLaxmiPuja = isLaxmiPujaActive();
   const constraintsRef = useRef<HTMLDivElement>(null);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const isDraggingCooldownRef = useRef<boolean>(false);
 
@@ -45,7 +45,7 @@ export const VideoMiniPlayer: React.FC<VideoMiniPlayerProps> = ({
   const videoId = currentTrack ? extractYouTubeId(currentTrack.id || (currentTrack as any)?.youtubeUrl || '') : null;
   const activeVideoId = videoId || (currentTrack?.id && currentTrack.id.length === 11 ? currentTrack.id : '');
 
-  // Bulletproof YouTube Embed URL with controls and playsinline enabled
+  // Fallback embed URL only if user explicitly opts in
   const iframeSrc = useMemo(() => {
     if (!activeVideoId) return '';
     const autoPlayVal = isPlaying ? 1 : 0;
@@ -55,36 +55,16 @@ export const VideoMiniPlayer: React.FC<VideoMiniPlayerProps> = ({
   if (!currentTrack || !activeVideoId) return null;
 
   const title = decodeHtmlEntities(currentTrack.title || 'Video');
-  const channel = decodeHtmlEntities(currentTrack.channel || currentTrack.artist || 'YouTube Channel');
+  const channel = decodeHtmlEntities(currentTrack.channel || currentTrack.artist || 'Channel');
   const thumbnail = currentTrack.thumbnail || getYouTubeThumbnail(activeVideoId, 'hq');
-
-  // Send postMessage commands to YouTube iframe API for instant zero-reload play/pause/mute
-  const sendIframeCommand = (command: 'playVideo' | 'pauseVideo' | 'mute' | 'unMute') => {
-    try {
-      iframeRef.current?.contentWindow?.postMessage(
-        JSON.stringify({ event: 'command', func: command, args: [] }),
-        '*'
-      );
-    } catch {}
-  };
 
   const handleTogglePlayInternal = (e?: React.MouseEvent) => {
     e?.stopPropagation();
-    if (isPlaying) {
-      sendIframeCommand('pauseVideo');
-    } else {
-      sendIframeCommand('playVideo');
-    }
     onTogglePlay();
   };
 
   const handleToggleMuteInternal = (e?: React.MouseEvent) => {
     e?.stopPropagation();
-    if (isMuted) {
-      sendIframeCommand('unMute');
-    } else {
-      sendIframeCommand('mute');
-    }
     if (onToggleMute) {
       onToggleMute();
     }
@@ -177,17 +157,22 @@ export const VideoMiniPlayer: React.FC<VideoMiniPlayerProps> = ({
           </div>
         </div>
 
-        {/* 16:9 Video Canvas */}
+        {/* 16:9 Video.js v10 Canvas */}
         <div className="aspect-video w-full relative bg-black/80 overflow-hidden group">
-          <iframe
-            ref={iframeRef}
-            key={`mini-yt-${activeVideoId}`}
-            src={iframeSrc}
+          <VideoJsPlayer
+            key={`mini-vjs-${activeVideoId}`}
+            videoId={activeVideoId}
             title={title}
-            className="w-full h-full border-0 pointer-events-auto"
-            referrerPolicy="strict-origin-when-cross-origin"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-            allowFullScreen
+            channel={channel}
+            posterUrl={thumbnail}
+            isPlaying={isPlaying}
+            isMuted={isMuted}
+            volume={100}
+            isFullMode={false}
+            isDockedMini={true}
+            hideOverlayControls={true}
+            onToggleMute={onToggleMute}
+            fallbackEmbedUrl={iframeSrc}
           />
 
           {/* Frosted Play Overlay when Paused */}

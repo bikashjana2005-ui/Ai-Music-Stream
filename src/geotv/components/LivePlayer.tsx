@@ -13,6 +13,7 @@ import {
   Radio,
   Search,
   SlidersHorizontal,
+  Sun,
   Volume2,
   VolumeX,
   WifiOff,
@@ -27,6 +28,7 @@ import type {
   StreamMode,
   StreamStats,
 } from '../types/tv';
+import { type AmbientPalette, useAmbientPalette } from '../utils/ambientColor';
 import { formatBytesCompact } from '../utils/offlineCache';
 import { ChannelLogoTile } from './ChannelLogoTile';
 import { StreamEngineCanvas } from './StreamEngineCanvas';
@@ -44,6 +46,9 @@ interface LivePlayerProps {
   audioLanguage: Language;
   lowEndMode: boolean;
   customStreamUrl?: string;
+  ambientPalette?: AmbientPalette;
+  ambientEnabled?: boolean;
+  onToggleAmbient?: () => void;
   onTogglePlay: () => void;
   onToggleMute: () => void;
   onUnmuteExplicit: () => void;
@@ -92,6 +97,9 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
   audioLanguage,
   lowEndMode,
   customStreamUrl,
+  ambientPalette,
+  ambientEnabled,
+  onToggleAmbient,
   onTogglePlay,
   onToggleMute,
   onUnmuteExplicit,
@@ -108,6 +116,7 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [localAmbientEnabled, setLocalAmbientEnabled] = useState(true);
   const [activeDrawer, setActiveDrawer] = useState<
     null | 'quality' | 'audio' | 'channels' | 'streamUrl'
   >(null);
@@ -118,6 +127,18 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
   const [unmuteSignal, setUnmuteSignal] = useState(0);
   const [isScreenLocked, setIsScreenLocked] = useState(false);
   const [unlockHintVisible, setUnlockHintVisible] = useState(false);
+
+  const effectiveAmbientEnabled = ambientEnabled ?? localAmbientEnabled;
+  const handleAmbientToggle = onToggleAmbient ?? (() => setLocalAmbientEnabled((v) => !v));
+
+  const fallbackExtractedPalette = useAmbientPalette({
+    imageUrls: [program.thumbnail, channel.posterImage, channel.logoUrl],
+    fallbackPrimary: channel.accentFrom,
+    fallbackSecondary: channel.accentTo,
+    enabled: !ambientPalette && effectiveAmbientEnabled,
+  });
+  const resolvedPalette = ambientPalette ?? fallbackExtractedPalette;
+  const ambientThumbnailUrl = program.thumbnail || channel.posterImage;
 
   const drawerChannels = useMemo(() => {
     const q = channelQuery.trim().toLowerCase();
@@ -198,28 +219,84 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
         }
         if (!activeDrawer) setControlsVisible((v) => !v);
       }}
-      className="relative w-full aspect-video bg-[#0A0A0C] overflow-hidden select-none group"
+      className={`relative w-full ${
+        isFullscreen ? 'h-full bg-[#06070A] flex items-center justify-center' : 'aspect-video bg-[#0A0A0C]'
+      } overflow-hidden select-none group`}
     >
+      {/* Dynamic Thumbnail Ambient Cinema Backdrop (fills fullscreen letterbox & edge aura) */}
+      {isFullscreen && effectiveAmbientEnabled && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 z-0 overflow-hidden pointer-events-none"
+        >
+          {ambientThumbnailUrl && !lowEndMode && (
+            <img
+              src={ambientThumbnailUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover scale-125 blur-[72px] opacity-[0.22] saturate-150 transition-opacity duration-700"
+            />
+          )}
+          <div
+            className={`absolute -inset-16 transition-[background,opacity] duration-700 ease-out ${
+              isPlaying && !lowEndMode ? 'geotv-ambient-breathe' : ''
+            }`}
+            style={{
+              opacity: isPlaying ? 0.9 : 0.52,
+              background: `
+                radial-gradient(62% 58% at 24% 28%, rgba(${resolvedPalette.primary.rgb}, 0.56) 0%, rgba(${resolvedPalette.primary.rgb}, 0.16) 44%, transparent 76%),
+                radial-gradient(58% 54% at 78% 72%, rgba(${resolvedPalette.secondary.rgb}, 0.48) 0%, rgba(${resolvedPalette.secondary.rgb}, 0.14) 44%, transparent 76%),
+                radial-gradient(80% 70% at 50% 50%, rgba(${resolvedPalette.primary.rgb}, 0.24) 0%, rgba(6, 7, 10, 0.88) 78%)
+              `,
+              filter: lowEndMode ? 'blur(36px)' : 'blur(78px)',
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 50%, transparent 45%, rgba(4, 5, 8, 0.65) 100%)',
+            }}
+          />
+        </div>
+      )}
+
       {/* Underlying Real-Time HLS / Low-RAM 144p / Zero-Data Engine */}
-      <StreamEngineCanvas
-        key={channel.id}
-        channel={channel}
-        program={program}
-        isLive={isLive}
-        isPlaying={isPlaying}
-        isMuted={isMuted}
-        force144pLock={force144pLock}
-        selectedQuality={selectedQuality}
-        streamMode={streamMode}
-        audioLanguage={audioLanguage}
-        lowEndMode={lowEndMode}
-        customStreamUrl={customStreamUrl}
-        videoFit="contain"
-        unmuteSignal={unmuteSignal}
-        onFallbackNotice={setFallbackNotice}
-        onAutoplayMuted={setAutoplayMuted}
-        onStatsUpdate={handleStats}
-      />
+      <div
+        className={`relative z-[1] w-full h-full transition-shadow duration-700 ${
+          isFullscreen && effectiveAmbientEnabled
+            ? 'max-w-[96vw] max-h-[94vh] aspect-video'
+            : ''
+        }`}
+        style={
+          isFullscreen && effectiveAmbientEnabled
+            ? {
+                boxShadow: `0 28px 96px -12px rgba(${resolvedPalette.primary.rgb}, 0.42), 0 0 64px -8px rgba(${resolvedPalette.secondary.rgb}, 0.28)`,
+              }
+            : undefined
+        }
+      >
+        <StreamEngineCanvas
+          key={channel.id}
+          channel={channel}
+          program={program}
+          isLive={isLive}
+          isPlaying={isPlaying}
+          isMuted={isMuted}
+          force144pLock={force144pLock}
+          selectedQuality={selectedQuality}
+          streamMode={streamMode}
+          audioLanguage={audioLanguage}
+          lowEndMode={lowEndMode}
+          customStreamUrl={customStreamUrl}
+          videoFit="contain"
+          transparentBackdrop={isFullscreen && effectiveAmbientEnabled}
+          unmuteSignal={unmuteSignal}
+          onFallbackNotice={setFallbackNotice}
+          onAutoplayMuted={setAutoplayMuted}
+          onStatsUpdate={handleStats}
+        />
+      </div>
 
       {/* One-Tap Sound Unlock Pill when Browser Restricts Initial Unmuted Autoplay */}
       {(autoplayMuted || isMuted) && isPlaying && !activeDrawer && (
@@ -287,83 +364,25 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
         }`}
         style={{
           background:
-            'linear-gradient(180deg, rgba(10,10,12,0.74) 0%, rgba(10,10,12,0.06) 36%, rgba(10,10,12,0.14) 66%, rgba(10,10,12,0.88) 100%)',
+            'linear-gradient(180deg, rgba(10,10,12,0.4) 0%, transparent 40%, rgba(10,10,12,0.85) 100%)',
         }}
       >
-        {/* Top Overlay Row */}
-        <div
-          className="flex items-center justify-between gap-2"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            {isLive ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D90026] px-2.5 py-1 text-[11px] font-bold tracking-wide text-white shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                {stats.status === 'recovering' ? 'SYNC' : 'LIVE'}
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={onGoLive}
-                className="inline-flex items-center gap-1.5 rounded-full liquid-glass-btn px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#D90026]/80 transition-colors shrink-0"
-              >
-                <Radio className="w-3 h-3 text-[#D90026]" />
-                Catch-Up · Go Live
-              </button>
-            )}
-
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-white/90 truncate">
-              <Lock className="w-3 h-3 text-emerald-400 shrink-0" />
-              <span className="font-mono-tabular">{stats.resolutionLabel}</span>
-              <span className="text-white/40">·</span>
-              <span className="text-emerald-300 font-mono-tabular">
-                {stats.activeMode === 'zero-data'
-                  ? '0 KB Offline'
-                  : `${formatBytesCompact(stats.sessionBytes)} used`}
-              </span>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
+        {/* Top spacer (top overlay row removed per user request) */}
+        <div className="flex items-center justify-end gap-2">
+          {onClose && (
             <button
               type="button"
-              onClick={() =>
-                setActiveDrawer(activeDrawer === 'streamUrl' ? null : 'streamUrl')
-              }
-              title="Custom M3U8 / HLS URL"
-              className="liquid-glass-btn h-9 px-2.5 rounded-full inline-flex items-center gap-1.5 text-xs font-medium text-white whitespace-nowrap"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
+              aria-label="Close video player"
+              title="Close video player"
+              className="liquid-glass-btn h-8 w-8 rounded-full hover:bg-[#D90026] inline-flex items-center justify-center text-white transition-colors shrink-0"
             >
-              <Link2 className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">M3U8</span>
+              <X className="w-3.5 h-3.5" />
             </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                setActiveDrawer(activeDrawer === 'channels' ? null : 'channels')
-              }
-              title="Quick Channel Switcher"
-              className="liquid-glass-btn h-9 px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-medium text-white whitespace-nowrap"
-            >
-              <ListVideo className="w-3.5 h-3.5" />
-              <span>Channels</span>
-            </button>
-
-            {onClose && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onClose();
-                }}
-                aria-label="Close video player"
-                title="Close video player"
-                className="liquid-glass-btn h-9 w-9 rounded-full hover:bg-[#D90026] inline-flex items-center justify-center text-white transition-colors shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
         {/* Center Play / Pause Button */}
@@ -465,6 +484,34 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
                       ? stats.resolutionLabel || '144p'
                       : selectedQuality}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleAmbientToggle}
+              aria-label={
+                effectiveAmbientEnabled
+                  ? 'Disable ambient background glow'
+                  : 'Enable ambient background glow'
+              }
+              aria-pressed={effectiveAmbientEnabled}
+              title={
+                effectiveAmbientEnabled
+                  ? 'Ambient Glow: On'
+                  : 'Ambient Glow: Off'
+              }
+              className="w-9 h-9 rounded-full liquid-glass-btn flex items-center justify-center transition-colors cursor-pointer"
+              style={
+                effectiveAmbientEnabled
+                  ? {
+                      color: '#FFFFFF',
+                      borderColor: `rgba(${resolvedPalette.primary.rgb}, 0.65)`,
+                      boxShadow: `0 0 18px rgba(${resolvedPalette.primary.rgb}, 0.45)`,
+                    }
+                  : { color: 'rgba(255,255,255,0.58)' }
+              }
+            >
+              <Sun className="w-4 h-4" />
             </button>
 
             <button

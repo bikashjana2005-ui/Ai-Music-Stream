@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Search,
-  User as UserIcon,
+  Settings,
   SquarePlay,
   Sun,
   Moon,
@@ -9,7 +9,8 @@ import {
   Tv,
   Cast,
   Share2,
-  Play
+  Play,
+  RotateCw
 } from 'lucide-react';
 import { User as FirebaseUser } from 'firebase/auth';
 import { TabType, SubscribedChannel, Track } from '../types';
@@ -59,12 +60,12 @@ const DurgaPujaHeaderBadge: React.FC = () => {
   if (!active) return null;
 
   return (
-    <div
-      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-bold shrink-0"
+    <span
+      className="text-xs font-semibold text-amber-700 dark:text-amber-300 whitespace-nowrap shrink-0"
       title="Durga Puja Sharodotsav"
     >
-      <span>Durga Puja</span>
-    </div>
+      · Durga Puja
+    </span>
   );
 };
 
@@ -73,8 +74,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   setActiveTab,
   darkMode,
   setDarkMode,
-  favoritesCount,
-  subscriptionsCount = 0,
   user,
   onOpenAuthModal,
   onOpenNotifications,
@@ -95,8 +94,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty('--bottom-dock-height', '48px');
-    root.style.setProperty('--bottom-dock-offset', '66px');
+    root.style.setProperty('--bottom-dock-height', '54px');
+    root.style.setProperty('--bottom-dock-offset', '64px');
   }, []);
 
   const handleCastClick = () => {
@@ -106,42 +105,27 @@ export const Navbar: React.FC<NavbarProps> = ({
     }, 2200);
   };
 
-  // 4 balanced bottom destinations (icon-only slim floating M3 Expressive dock)
+  // 4 ultra-slim floating minimal bottom destinations (Live TV first as default landing tab)
   const navTabs = [
-    {
-      id: 'subscriptions' as TabType,
-      label: 'Subscriptions',
-      icon: SquarePlay,
-      badge:
-        subscriptionsCount > 0
-          ? subscriptionsCount > 9
-            ? '9+'
-            : subscriptionsCount
-          : null
-    },
     {
       id: 'tv' as TabType,
       label: 'Live TV',
-      icon: Tv,
-      badge: 'LIVE'
+      icon: Tv
+    },
+    {
+      id: 'subscriptions' as TabType,
+      label: 'Subscriptions',
+      icon: SquarePlay
     },
     {
       id: 'search' as TabType,
       label: 'Search',
-      icon: Search,
-      badge: null
+      icon: Search
     },
     {
       id: 'library' as TabType,
-      label: 'You & Settings',
-      icon: UserIcon,
-      isUserTab: true,
-      badge:
-        favoritesCount > 0
-          ? favoritesCount > 9
-            ? '9+'
-            : favoritesCount
-          : null
+      label: 'Settings',
+      icon: Settings
     }
   ];
 
@@ -150,131 +134,58 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* ========================================================================= */}
       {/* 1. MATERIAL DESIGN 3 EXPRESSIVE TOP APP BAR                               */}
       {/* ========================================================================= */}
-      <div className="sticky top-0 z-40 w-full m3-top-bar select-none">
-        <header className="w-full h-14 px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
-          {/* Left: Expressive Brand Lockup */}
-          <div className="flex items-center gap-2.5 min-w-0">
+      <div className="fixed top-0 left-0 right-0 z-40 w-full select-none pt-2.5 px-3 sm:px-6 flex justify-center pointer-events-none">
+        <header className="liquid-glass-surface pointer-events-auto w-full max-w-4xl h-13 px-4 rounded-full bg-white/85 dark:bg-[#181A20]/85 backdrop-blur-2xl border border-white/80 dark:border-white/[0.12] shadow-[0_8px_26px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.12)] flex items-center justify-between gap-2">
+          {/* Left: Brand Lockup */}
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               type="button"
-              onClick={() => setActiveTab('subscriptions')}
-              className="flex items-center gap-2.5 cursor-pointer group shrink-0 m3-expressive-bounce text-left"
-              title="Ai Music Stream"
+              onClick={() => setActiveTab('tv')}
+              className="flex items-center gap-2 cursor-pointer group min-w-0 m3-expressive-bounce text-left"
+              title="Ai Music Stream — Live TV"
             >
               <AppLogo
-                size={30}
+                size={26}
                 className="transition-transform group-hover:scale-105 shrink-0"
                 glow={false}
               />
-              <span className="font-display font-extrabold text-[17px] sm:text-xl tracking-tight text-[var(--m3-on-surface)] whitespace-nowrap shrink-0">
+              <span className="font-display font-extrabold text-[14px] sm:text-[16px] tracking-tight text-[var(--m3-on-surface)] truncate">
                 Ai Music Stream
               </span>
             </button>
-
-            <div className="hidden sm:flex items-center gap-1.5 shrink-0">
-              <LaxmiPujaHeaderBadge onClick={onOpenLaxmiPujaModal} />
-              <DurgaPujaHeaderBadge />
-              <JanmashtamiHeaderBadge onOpenModal={onOpenJanmashtamiModal} />
-            </div>
           </div>
 
-          {/* Right: Material 3 Tonal Action Cluster */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {onToggleMiniPlayer && hasLastPlayedVideo && (
-              <button
-                type="button"
-                onClick={onToggleMiniPlayer}
-                className="h-10 px-3.5 rounded-full m3-tonal-btn text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                title="Open Mini Player"
-              >
-                <Play size={13} className="fill-current shrink-0" />
-                <span className="hidden sm:inline">Mini Player</span>
-              </button>
-            )}
-
+          {/* Right: Theme Toggle & Reload App */}
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={handleCastClick}
-              className={`w-10 h-10 rounded-[14px] flex items-center justify-center cursor-pointer m3-expressive-bounce border transition-colors ${
-                isCasting
-                  ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] border-[var(--accent-primary)]/40'
-                  : 'bg-[var(--m3-surface-container-high)]/75 hover:bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] border-transparent'
-              }`}
-              title="Cast to TV"
+              onClick={() => window.location.reload()}
+              className="w-9 h-9 rounded-full bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.15] text-[var(--m3-on-surface)] flex items-center justify-center cursor-pointer m3-expressive-bounce transition-colors"
+              title="Reload Application"
             >
-              <Cast size={17} />
+              <RotateCw size={16} />
             </button>
-
-            {activeTab !== 'search' && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('search')}
-                className="w-10 h-10 rounded-[14px] bg-[var(--m3-surface-container-high)]/75 hover:bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] flex items-center justify-center cursor-pointer m3-expressive-bounce"
-                title="Search"
-              >
-                <Search size={17} />
-              </button>
-            )}
-
-            {onOpenNotifications && (
-              <button
-                type="button"
-                onClick={onOpenNotifications}
-                className="w-10 h-10 rounded-[14px] bg-[var(--m3-surface-container-high)]/75 hover:bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] flex items-center justify-center cursor-pointer m3-expressive-bounce"
-                title="Notifications"
-              >
-                <Bell size={17} />
-              </button>
-            )}
 
             <button
               type="button"
               onClick={() => setDarkMode(!darkMode)}
-              className="w-10 h-10 rounded-[14px] bg-[var(--m3-surface-container-high)]/75 hover:bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] flex items-center justify-center cursor-pointer m3-expressive-bounce"
+              className="w-9 h-9 rounded-full bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.15] text-[var(--m3-on-surface)] flex items-center justify-center cursor-pointer m3-expressive-bounce transition-colors"
               title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
               {darkMode ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
-
-            {onOpenShareModal && (
-              <button
-                type="button"
-                onClick={onOpenShareModal}
-                className="hidden xs:flex w-10 h-10 rounded-[14px] bg-[var(--m3-surface-container-high)]/75 hover:bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] items-center justify-center cursor-pointer m3-expressive-bounce"
-                title="Share App"
-              >
-                <Share2 size={17} />
-              </button>
-            )}
-
-            {/* Expressive Squircle User Avatar */}
-            <button
-              type="button"
-              onClick={() => {
-                if (onOpenAuthModal && !user) onOpenAuthModal();
-                else setActiveTab('library');
-              }}
-              className="w-10 h-10 rounded-[14px] text-white font-display font-extrabold text-sm flex items-center justify-center cursor-pointer m3-expressive-bounce shrink-0 shadow-sm"
-              style={{
-                background: isLaxmiPuja
-                  ? 'linear-gradient(135deg, #d97706, #e11d48)'
-                  : 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))'
-              }}
-              title={user ? `${displayName} — Open You & Settings` : 'Sign In'}
-            >
-              {initialLetter}
             </button>
           </div>
         </header>
       </div>
 
       {/* ========================================================================= */}
-      {/* 2. MATERIAL DESIGN 3 EXPRESSIVE FLOATING SLIM ICON-ONLY NAVIGATION DOCK   */}
+      {/* 2. SLIM FLOATING LIQUID GLASS BOTTOM NAVIGATION BAR                       */}
       {/* ========================================================================= */}
-      <div className="fixed bottom-3.5 sm:bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-auto select-none rounded-full m3-floating-dock w-[236px] xs:w-[254px] sm:w-[276px] max-w-[88vw] h-[48px] sm:h-[52px] p-1.5">
+      <div className="fixed bottom-2.5 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none select-none pb-[env(safe-area-inset-bottom,0px)]">
         <nav
           role="tablist"
           aria-label="Primary Navigation"
-          className="w-full h-full flex items-center justify-between gap-1 rounded-full"
+          className="liquid-glass-surface pointer-events-auto w-full max-w-[232px] sm:max-w-[248px] h-[44px] rounded-full bg-white/78 dark:bg-[#181A20]/78 backdrop-blur-2xl border border-white/80 dark:border-white/[0.12] shadow-[0_8px_26px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.12)] grid grid-cols-4 items-center px-1"
         >
           {navTabs.map((tab) => {
             const isActive = activeTab === tab.id;
@@ -288,66 +199,31 @@ export const Navbar: React.FC<NavbarProps> = ({
                 aria-selected={isActive}
                 aria-label={tab.label}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex-1 h-full rounded-full flex items-center justify-center relative cursor-pointer group m3-expressive-bounce ${
-                  isActive
-                    ? 'text-[var(--m3-on-primary-container)]'
-                    : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'
-                }`}
+                className="relative h-[36px] min-h-[36px] w-full rounded-full flex items-center justify-center cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                 title={tab.label}
               >
-                {/* M3 Expressive Active Indicator Pill */}
+                {/* Slim Liquid Glass sliding active highlight */}
                 {isActive && (
-                  <motion.div
-                    layoutId="m3ActiveNavIndicator"
-                    transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[var(--m3-primary-container)] border border-[var(--accent-primary)]/25"
+                  <motion.span
+                    layoutId="floatingMinimalNavHighlight"
+                    transition={{ type: 'spring', stiffness: 480, damping: 35 }}
+                    className="absolute inset-0 rounded-full bg-black/[0.06] dark:bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
                   />
                 )}
 
-                <div className="relative z-10 flex items-center justify-center">
-                  {tab.isUserTab ? (
-                    <div
-                      className={`w-6 h-6 rounded-full flex items-center justify-center font-display font-extrabold text-[11px] transition-transform duration-150 ${
-                        isActive
-                          ? 'text-white scale-105'
-                          : 'bg-[var(--m3-surface-container-highest)] text-[var(--m3-on-surface)] border border-[var(--m3-outline-variant)]'
-                      }`}
-                      style={
-                        isActive
-                          ? { backgroundColor: 'var(--accent-primary)' }
-                          : undefined
-                      }
-                    >
-                      {initialLetter}
-                    </div>
-                  ) : Icon ? (
-                    <Icon
-                      size={20}
-                      className={`transition-transform duration-150 ${
-                        isActive
-                          ? 'stroke-[2.3px] scale-105'
-                          : 'stroke-[1.8px] group-hover:scale-105'
-                      }`}
-                    />
-                  ) : null}
-
-                  {tab.badge !== null && (
-                    <span
-                      className={`absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 flex items-center justify-center rounded-full text-white font-bold leading-none tabular-nums border border-[var(--m3-surface-container-high)] ${
-                        tab.badge === 'LIVE'
-                          ? 'bg-red-600 text-[7px] tracking-wider uppercase'
-                          : 'text-[8.5px]'
-                      }`}
-                      style={
-                        tab.badge !== 'LIVE'
-                          ? { backgroundColor: 'var(--accent-primary)' }
-                          : undefined
-                      }
-                    >
-                      {tab.badge}
-                    </span>
-                  )}
-                </div>
+                <span
+                  className={`relative z-10 flex items-center justify-center transition-all duration-150 ${
+                    isActive
+                      ? 'scale-105'
+                      : 'text-[#5F6368] dark:text-[#A1A5AE] opacity-75 group-hover:opacity-100'
+                  }`}
+                  style={isActive ? { color: 'var(--accent-primary)' } : undefined}
+                >
+                  <Icon
+                    size={18}
+                    strokeWidth={isActive ? 2.25 : 1.75}
+                  />
+                </span>
               </button>
             );
           })}

@@ -36,6 +36,8 @@ import {
   parseM3uPlaylist,
   fetchXtreamChannels
 } from '../data/iptvChannels';
+import { IMG_ASSETS } from '../geotv/data/channels';
+import { useAmbientPalette } from '../geotv/utils/ambientColor';
 
 interface TvCategory {
   id: string;
@@ -60,7 +62,9 @@ export const TvView: React.FC<{
   showToast?: (msg: string, type?: 'success' | 'error' | 'info') => void;
 }> = ({ showToast }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const playerContainerRef = useRef<HTMLDivElement>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const [isPlayerFullscreen, setIsPlayerFullscreen] = useState(false);
 
   const [customChannels, setCustomChannels] = useState<TvChannel[]>(() => {
     try {
@@ -199,6 +203,28 @@ export const TvView: React.FC<{
     }
     return null;
   }, [currentMatch, currentChannel, activeServerIndex]);
+
+  const activeThumbnailUrl = useMemo(() => {
+    if (currentMatch) return IMG_ASSETS.cricket;
+    if (currentChannel) {
+      if (currentChannel.logo && currentChannel.logo.startsWith('http')) {
+        return currentChannel.logo;
+      }
+      if (currentChannel.group === 'Sports') return IMG_ASSETS.cricket;
+      if (currentChannel.group === 'News') return IMG_ASSETS.news;
+      if (currentChannel.group === 'Movies') return IMG_ASSETS.cinema;
+      if (currentChannel.group === 'Music') return IMG_ASSETS.music;
+      return IMG_ASSETS.royalDrama;
+    }
+    return IMG_ASSETS.cricket;
+  }, [currentMatch, currentChannel]);
+
+  const sportsAmbientPalette = useAmbientPalette({
+    imageUrls: [activeThumbnailUrl, IMG_ASSETS.cricket],
+    fallbackPrimary: '#D90026',
+    fallbackSecondary: '#0EA5E9',
+    enabled: Boolean(currentMatch || currentChannel),
+  });
 
   const getDailymotionEmbedUrl = (url: string) => {
     if (!url) return null;
@@ -365,7 +391,12 @@ export const TvView: React.FC<{
   };
 
   useEffect(() => {
+    const onFsChange = () => {
+      setIsPlayerFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
     return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
@@ -374,10 +405,12 @@ export const TvView: React.FC<{
   }, []);
 
   const handleFullscreen = () => {
-    const video = videoRef.current;
-    if (dailymotionEmbed || !video) return;
-    if (video.requestFullscreen) {
-      video.requestFullscreen().catch(() => {});
+    const target = playerContainerRef.current || videoRef.current;
+    if (dailymotionEmbed || !target) return;
+    if (!document.fullscreenElement && target.requestFullscreen) {
+      target.requestFullscreen().catch(() => {});
+    } else if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
     }
   };
 
@@ -639,24 +672,72 @@ export const TvView: React.FC<{
       {/* SECTION 2: EMBEDDED EXPRESSIVE STREAM PLAYER (ACTIVE WHEN STREAMING)      */}
       {/* ========================================================================= */}
       {(currentMatch || currentChannel) && currentStreamInfo && (
-        <section className="m3-edge-section px-4 sm:px-6 lg:px-8 py-5 space-y-4 animate-fade-in">
-          <div className="w-full max-w-5xl mx-auto aspect-video max-h-[68vh] bg-black rounded-[26px] overflow-hidden border border-[var(--m3-outline-variant)] m3-elevation-3 relative flex items-center justify-center">
-            {dailymotionEmbed ? (
-              <iframe
-                src={dailymotionEmbed}
-                className="w-full h-full border-0 bg-black"
-                allow="autoplay; fullscreen; picture-in-picture"
-                allowFullScreen
-                title={currentStreamInfo.title}
-              />
-            ) : (
-              <video
-                ref={videoRef}
-                controls
-                playsInline
-                className="w-full h-full object-contain bg-black"
-              />
-            )}
+        <section className="relative overflow-x-clip m3-edge-section px-4 sm:px-6 lg:px-8 py-5 space-y-4 animate-fade-in">
+          <div className="relative w-full max-w-5xl mx-auto">
+            {/* Soft Blurred Ambient Glow Extracted from Thumbnail */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-5 sm:-inset-8 z-0 rounded-[40px] opacity-[0.42] dark:opacity-[0.72] transition-[background] duration-700 ease-out geotv-ambient-breathe"
+              style={{
+                background: `
+                  radial-gradient(64% 58% at 24% 30%, rgba(${sportsAmbientPalette.primary.rgb}, 0.82) 0%, rgba(${sportsAmbientPalette.primary.rgb}, 0.22) 50%, transparent 80%),
+                  radial-gradient(60% 56% at 78% 72%, rgba(${sportsAmbientPalette.secondary.rgb}, 0.68) 0%, rgba(${sportsAmbientPalette.secondary.rgb}, 0.16) 50%, transparent 80%)
+                `,
+                filter: 'blur(64px)',
+              }}
+            />
+
+            <div
+              ref={playerContainerRef}
+              className={`relative z-10 w-full ${
+                isPlayerFullscreen
+                  ? 'h-full bg-[#06070A] flex items-center justify-center'
+                  : 'aspect-video max-h-[68vh] bg-black rounded-[26px] border border-[var(--m3-outline-variant)]'
+              } overflow-hidden flex items-center justify-center transition-shadow duration-700`}
+              style={
+                !isPlayerFullscreen
+                  ? {
+                      boxShadow: `0 22px 64px -16px rgba(${sportsAmbientPalette.primary.rgb}, 0.36), 0 10px 30px -12px rgba(${sportsAmbientPalette.secondary.rgb}, 0.22)`,
+                    }
+                  : undefined
+              }
+            >
+              {isPlayerFullscreen && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+                >
+                  <div
+                    className="absolute -inset-16 geotv-ambient-breathe"
+                    style={{
+                      background: `
+                        radial-gradient(62% 58% at 24% 28%, rgba(${sportsAmbientPalette.primary.rgb}, 0.56) 0%, rgba(${sportsAmbientPalette.primary.rgb}, 0.16) 44%, transparent 76%),
+                        radial-gradient(58% 54% at 78% 72%, rgba(${sportsAmbientPalette.secondary.rgb}, 0.48) 0%, rgba(${sportsAmbientPalette.secondary.rgb}, 0.14) 44%, transparent 76%)
+                      `,
+                      filter: 'blur(78px)',
+                    }}
+                  />
+                </div>
+              )}
+
+              {dailymotionEmbed ? (
+                <iframe
+                  src={dailymotionEmbed}
+                  className="relative z-[1] w-full h-full border-0 bg-black"
+                  allow="autoplay; fullscreen; picture-in-picture"
+                  allowFullScreen
+                  title={currentStreamInfo.title}
+                />
+              ) : (
+                <video
+                  ref={videoRef}
+                  controls
+                  playsInline
+                  className={`relative z-[1] w-full h-full object-contain ${
+                    isPlayerFullscreen ? 'bg-transparent max-w-[96vw] max-h-[94vh]' : 'bg-black'
+                  }`}
+                />
+              )}
 
             {isBuffering && !dailymotionEmbed && (
               <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-3 z-10 pointer-events-none">
@@ -706,6 +787,7 @@ export const TvView: React.FC<{
                 </button>
               </div>
             )}
+            </div>
           </div>
 
           {/* Multi-Server Switcher Strip */}
